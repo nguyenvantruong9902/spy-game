@@ -13,7 +13,6 @@ import type { Action } from '../game/reducer'
 import type { GameState } from '../game/types'
 import type { SyncStatus } from '../game/useGame'
 import { Avatar } from '../components/Avatar'
-import { RoomCard } from '../components/RoomCard'
 import { Stepper } from '../components/Stepper'
 import { LANGS, STRINGS } from '../i18n/strings'
 
@@ -21,9 +20,11 @@ interface Props {
   state: GameState
   dispatch: Dispatch<Action>
   syncStatus: SyncStatus
+  /** Online play: create a room, or join one with a code. */
+  onOnline: (create: boolean) => void
 }
 
-export function Setup({ state, dispatch, syncStatus }: Props) {
+export function Setup({ state, dispatch, syncStatus, onOnline }: Props) {
   const { players, settings } = state
   const t = STRINGS[settings.lang]
   const [name, setName] = useState('')
@@ -64,6 +65,19 @@ export function Setup({ state, dispatch, syncStatus }: Props) {
         <h1>{t.appTitle}</h1>
         <p className="muted">{t.tagline}</p>
       </header>
+
+      <section className="card online-card">
+        <h2>{t.onlineTitle}</h2>
+        <p className="hint top">{t.onlineHint}</p>
+        <div className="row two">
+          <button className="primary" onClick={() => onOnline(true)}>
+            {t.createRoom}
+          </button>
+          <button onClick={() => onOnline(false)}>{t.joinRoom}</button>
+        </div>
+      </section>
+
+      <h2 className="section-title">{t.localTitle}</h2>
 
       <section className="card">
         <h2>{t.players} <span className="muted">({players.length}/{MAX_PLAYERS})</span></h2>
@@ -127,13 +141,7 @@ export function Setup({ state, dispatch, syncStatus }: Props) {
         {settings.minutes === UNLIMITED_MINUTES && <p className="hint">{t.noTimeLimit}</p>}
       </section>
 
-      <RoomCard
-        room={settings.roomCode}
-        status={syncStatus}
-        t={t}
-        onChangeRoom={(code) => dispatch({ type: 'setRoom', code })}
-      >
-        <p className="bank-summary">
+      <p className="bank-summary center">
           📦 {t.bankSummary(PACKS.length, TOTAL_WORDS, wordsLeft)}
           {state.usedWords.length > 0 && (
             <>
@@ -143,8 +151,8 @@ export function Setup({ state, dispatch, syncStatus }: Props) {
               </button>
             </>
           )}
-        </p>
-      </RoomCard>
+      </p>
+      {syncStatus === 'offline' && <p className="hint warn center">{t.roomOffline}</p>}
 
       <details className="card rules">
         <summary>{t.howToPlay}</summary>

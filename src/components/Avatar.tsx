@@ -5,6 +5,9 @@ import { PlayerNames } from './playerNames'
 const ANIMALS = ['🐱', '🐶', '🐰', '🐼', '🐨', '🐯', '🦊', '🐻', '🐸', '🐵', '🐧', '🐥', '🐹', '🐮', '🐷', '🦄', '🐙', '🐢']
 const COLORS = ['#ffd6e0', '#ffe9b8', '#c9f2d9', '#cfe6ff', '#e5d9ff', '#ffdcc7', '#d4f4f1', '#fbd3f2']
 
+/** Test-mode bots are named "Bot 1", "Bot 2"… and get a robot. */
+const BOT_NAME = /^Bot \d+$/
+
 export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
   const names = useContext(PlayerNames)
   let i = names.indexOf(name)
@@ -14,7 +17,7 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
   }
   return (
     <span className={`avatar ${size}`} style={{ background: COLORS[i % COLORS.length] }} aria-hidden>
-      {ANIMALS[i % ANIMALS.length]}
+      {BOT_NAME.test(name) ? "🤖" : ANIMALS[i % ANIMALS.length]}
     </span>
   )
 }

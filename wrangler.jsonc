@@ -16,5 +16,12 @@
       "database_id": "317717ef-8dbc-41a4-a08f-11b1e4641353"
     }
   ],
+  // Online rooms: one Durable Object per room code holds the live game (SQLite-backed, free plan).
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+  // TEST_MODE "true" lets the host add bot players. Off when deployed; .dev.vars turns it on for pnpm dev.
+  "vars": { "TEST_MODE": "false" },
   "observability": { "enabled": true }
 }

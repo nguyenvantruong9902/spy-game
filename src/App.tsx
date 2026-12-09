@@ -1,7 +1,10 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PlayerNames } from './components/playerNames'
 import { useGame } from './game/useGame'
 import { STRINGS } from './i18n/strings'
+import { JoinRoom } from './online/JoinRoom'
+import { OnlineGame } from './online/OnlineGame'
+import { loadSession, saveSession, takeLinkedRoom, type Session } from './online/session'
 import { Discuss } from './screens/Discuss'
 import { Out } from './screens/Out'
 import { Results } from './screens/Results'
@@ -9,7 +12,18 @@ import { Reveal } from './screens/Reveal'
 import { Setup } from './screens/Setup'
 import { Vote } from './screens/Vote'
 
+/** What this phone is showing: the one-phone game, the create/join form, or an online room. */
+type Mode = { kind: 'local' } | { kind: 'entry'; create: boolean; code?: string } | { kind: 'online'; session: Session }
+
+function initialMode(): Mode {
+  const linked = takeLinkedRoom()
+  const saved = loadSession()
+  if (linked && saved?.code !== linked) return { kind: 'entry', create: false, code: linked }
+  return saved ? { kind: 'online', session: saved } : { kind: 'local' }
+}
+
 export default function App() {
+  const [mode, setMode] = useState<Mode>(initialMode)
   const [state, dispatch, syncStatus] = useGame()
   const { phase, round } = state
   const { lang } = state.settings
@@ -27,9 +41,40 @@ export default function App() {
     }
   }
 
+  if (mode.kind === 'entry') {
+    return (
+      <main className="app">
+        <JoinRoom
+          t={t}
+          create={mode.create}
+          code={mode.code}
+          onBack={() => setMode({ kind: 'local' })}
+          onJoin={(session) => {
+            saveSession(session)
+            setMode({ kind: 'online', session })
+          }}
+        />
+      </main>
+    )
+  }
+  if (mode.kind === 'online') {
+    return (
+      <main className="app">
+        <OnlineGame key={mode.session.code} session={mode.session} lang={lang} onExit={() => setMode({ kind: 'local' })} />
+      </main>
+    )
+  }
+
   let screen
   if (phase === 'setup' || !round) {
-    screen = <Setup state={state} dispatch={dispatch} syncStatus={syncStatus} />
+    screen = (
+      <Setup
+        state={state}
+        dispatch={dispatch}
+        syncStatus={syncStatus}
+        onOnline={(create) => setMode({ kind: 'entry', create })}
+      />
+    )
   } else if (phase === 'reveal') {
     screen = <Reveal state={state} round={round} dispatch={dispatch} />
   } else if (phase === 'discuss') {

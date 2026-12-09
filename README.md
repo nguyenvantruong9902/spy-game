@@ -1,6 +1,6 @@
 # Ai Là Gián Điệp? (Who's the Spy?)
 
-A pass-and-play social deduction party game for 3–12 players on one phone.
+A social deduction party game for 3–12 players: **online**, where each friend plays on their own phone, or **pass-and-play** on one phone.
 Agents all get the same word; the spy gets a word close in meaning (Phở vs. Bún bò Huế) and doesn't know they're the spy.
 Describe your word without saying it and vote players out one at a time. Agents win by removing every spy; spies win once agents are no more than spies.
 
@@ -20,17 +20,34 @@ pnpm build
 ## Structure
 
 - `src/game/` — pure game logic (`engine.ts`), state transitions (`reducer.ts`), React hook (`useGame.ts`: players/scores/settings in the browser, played words per room on the server), room codes (`rooms.ts`, `roomApi.ts`), tests
-- `worker/` — Cloudflare Worker: the room API (`api.ts`) storing played words in D1 (`store.ts`), and serving the game
+- `src/online/` — online play: join screen, WebSocket hook (`useRoom.ts`, reconnects by itself), message types shared with the server (`protocol.ts`), and the per-phone screens
+- `worker/` — Cloudflare Worker: one Durable Object per room (`room.ts`) running the online game (`onlineGame.ts`, pure rules + tests); the played-words API (`api.ts`) storing words in D1 (`store.ts`); serving the game
 - `src/data/packs/` — the word bank: one folder per type (places, food, jobs, animals, objects), each with several 100-word packs (`pack-1.ts`, `pack-2.ts`…) in Vietnamese + English, arranged in groups of near-meaning words. Each round picks a random unused word from all packs; the spy gets another word from the same group. Words already played are skipped until the bank runs out. To add a pack, create e.g. `places/pack-4.ts` and list it in `packs/index.ts`
 - `src/i18n/strings.ts` — all UI text, Vietnamese and English
 - `src/screens/` — Setup → Reveal → Discuss → Vote → Out (role shown, back to Discuss) … → Results
 
-## Rooms
+## Play online (each friend on their own phone)
 
-Played words are saved per **room code** (e.g. `K7P2XQ`) on the server, not in the browser.
-Every phone using the same room skips the same words. The setup screen shows the room:
-**Chia sẻ** shares a link (`…/?room=K7P2XQ`) and **Đổi phòng** joins another code or creates a new one.
-Anyone who knows a code can read or reset its list, so codes keep groups apart but are not secret.
+1. Host: open the game → **Tạo phòng** → enter a name. You get a 6-letter code (e.g. `K7P2XQ`).
+2. Tap **Chia sẻ** to send the link (`…/?room=K7P2XQ`), or read the code out.
+3. Friends: open the link (or the game → **Vào phòng** → type the code) and enter a name. They appear in the host's list.
+4. The host picks the number of spies and minutes, then taps **Bắt đầu** (3+ players).
+5. Everyone taps **Xem từ của mình** on their own phone. Nobody sees anyone else's word.
+6. Players describe in the order shown; the host marks who has spoken, then opens the vote.
+7. Everyone votes secretly on their own phone. Once all have voted, the player with the most votes is out (a tie means a revote).
+8. Repeat until the agents catch every spy or the spies equal the agents. The host starts the next round from the results.
+
+The server holds the game, so a phone that locks or reloads rejoins where it was. If the host goes offline, anyone can tap to become host.
+Rooms are deleted after 24 hours without play. Anyone who knows a code can join, so codes keep groups apart but are not secret.
+
+**Test mode (bots):** to try a whole online game alone, set `TEST_MODE=true`. The host then sees **🤖 Thêm bot** in the lobby; bots see their word and vote for a random player by themselves (the host still marks who has spoken and opens the vote).
+
+- Local: `.dev.vars` (copy `.dev.vars.example`; not committed), then restart `pnpm dev`.
+- Deployed: `"vars": { "TEST_MODE": "true" }` in `wrangler.jsonc`, then deploy. Leave it `"false"` for real games.
+
+## Played words
+
+Played words are saved per **room code** on the server, so a room doesn't repeat words until the bank runs out.
 
 The API, which the game uses and you can call to check things:
 
@@ -59,4 +76,4 @@ It needs two repository secrets (GitHub → Settings → Secrets and variables �
 pnpm run deploy
 ```
 
-The table is created automatically on first use.
+The table is created automatically on first use. The first deploy with online play also creates the `GameRoom` Durable Object (migration `v1` in `wrangler.jsonc`).

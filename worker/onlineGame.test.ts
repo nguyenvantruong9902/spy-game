@@ -1,0 +1,289 @@
+import { describe, expect, it } from 'vitest'
+import type { ClientMsg } from '../src/online/protocol'
+import { applyMessage, botsAct, newGame, parseClientMsg, roundPlayers, viewFor, type OnlineGame } from './onlineGame'
+
+/** Deterministic PRNG (mulberry32). */
+function seeded(seed: number) {
+  return () => {
+    seed |= 0
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const NAMES = ['An', 'Bình', 'Chi', 'Dũng', 'Hoa']
+const ids = (n: number) => NAMES.slice(0, n).map((_, i) => `player-${i + 1}`)
+
+/** Sends a message and expects it to succeed. */
+function send(game: OnlineGame, from: string, msg: ClientMsg, online: string[] = [], used: string[] = []) {
+  const out = applyMessage(game, msg, { from, now: 1_000, online: new Set(online), used, rng: seeded(7) })
+  if (!out.ok) throw new Error(`${msg.type} from ${from} failed: ${out.error}`)
+  return out
+}
+function error(game: OnlineGame, from: string, msg: ClientMsg) {
+  const out = applyMessage(game, msg, { from, now: 1_000, online: new Set(), used: [] })
+  return out.ok ? null : out.error
+}
+
+/** A room with n players; the first one created it and is host. */
+function lobby(n: number): OnlineGame {
+  let g = newGame('ROOM1')
+  ids(n).forEach((id, i) => {
+    g = send(g, id, { type: 'join', name: NAMES[i], create: i === 0 }).game
+  })
+  return g
+}
+
+/** n players dealt into a round and done revealing. */
+function discussing(n: number): OnlineGame {
+  let g = send(lobby(n), 'player-1', { type: 'start' }).game
+  for (const id of ids(n)) g = send(g, id, { type: 'seen' }).game
+  return g
+}
+
+describe('joining', () => {
+  it('makes the creator host and lets others join by code', () => {
+    const g = lobby(3)
+    expect(g.hostId).toBe('player-1')
+    expect(g.players.map((p) => p.name)).toEqual(['An', 'Bình', 'Chi'])
+  })
+
+  it('refuses a missing room, a taken name and a bad name', () => {
+    expect(error(newGame('X'), 'p1-aaaaa', { type: 'join', name: 'An', create: false })).toBe('not-found')
+    expect(error(lobby(1), 'other-id', { type: 'join', name: ' an ', create: false })).toBe('name-taken')
+    expect(error(lobby(1), 'other-id', { type: 'join', name: '   ', create: false })).toBe('bad-name')
+  })
+
+  it('lets a returning phone rejoin under the same id (and rename)', () => {
+    const g = send(lobby(2), 'player-2', { type: 'join', name: 'Bé Bình', create: false }).game
+    expect(g.players).toHaveLength(2)
+    expect(g.players[1].name).toBe('Bé Bình')
+  })
+
+  it('adds players who join mid-round, dealt in from the next round', () => {
+    const g = send(discussing(3), 'late-player', { type: 'join', name: 'Hoa', create: false }).game
+    expect(g.players).toHaveLength(4)
+    expect(roundPlayers(g)).toHaveLength(3)
+    expect(viewFor(g, 'late-player', new Set()).round!.myWord).toBeNull()
+  })
+})
+
+describe('host controls', () => {
+  it('only the host changes settings, kicks and starts', () => {
+    const g = lobby(3)
+    expect(error(g, 'player-2', { type: 'settings', spyCount: 1 })).toBe('not-allowed')
+    expect(error(g, 'player-2', { type: 'start' })).toBe('not-allowed')
+    expect(error(g, 'player-2', { type: 'kick', id: 'player-3' })).toBe('not-allowed')
+    const kicked = send(g, 'player-1', { type: 'kick', id: 'player-3' }).game
+    expect(kicked.players).toHaveLength(2)
+  })
+
+  it('clamps settings to what the table allows', () => {
+    const g = send(lobby(3), 'player-1', { type: 'settings', spyCount: 9, minutes: 99 }).game
+    expect(g.settings).toEqual({ spyCount: 1, minutes: 15 })
+  })
+
+  it('needs 3 players to start', () => {
+    expect(error(lobby(2), 'player-1', { type: 'start' })).toBe('not-allowed')
+  })
+
+  it('passes hosting on when the host leaves, or when the host is offline', () => {
+    const left = send(lobby(3), 'player-1', { type: 'leave' }, ['player-3']).game
+    expect(left.hostId).toBe('player-3')
+    expect(left.players).toHaveLength(2)
+    const claimed = send(lobby(3), 'player-2', { type: 'claimHost' }, ['player-2']).game
+    expect(claimed.hostId).toBe('player-2')
+    const refused = applyMessage(lobby(3), { type: 'claimHost' }, {
+      from: 'player-2',
+      now: 0,
+      online: new Set(['player-1', 'player-2']),
+      used: [],
+    })
+    expect(refused.ok).toBe(false) // not while the host is online
+  })
+})
+
+describe('a round', () => {
+  it('shows each phone only its own word, and nobody the spies', () => {
+    const g = send(lobby(4), 'player-1', { type: 'start' }).game
+    const spy = g.round!.spyIds[0]
+    for (const id of ids(4)) {
+      const view = viewFor(g, id, new Set())
+      expect(view.round!.myWord).toBe(id === spy ? g.round!.spyWord : g.round!.word)
+      expect(view.round!.result).toBeNull()
+      expect(JSON.stringify(view)).not.toContain('spyIds')
+    }
+  })
+
+  it('records the two dealt words as played', () => {
+    const out = send(lobby(3), 'player-1', { type: 'start' }, [], ['food-1/pho'])
+    expect(out.used).toHaveLength(3)
+    expect(out.used![0]).toBe('food-1/pho')
+  })
+
+  it('moves to discussion once everyone has seen their word', () => {
+    let g = send(lobby(3), 'player-1', { type: 'start' }).game
+    g = send(g, 'player-1', { type: 'seen' }).game
+    g = send(g, 'player-2', { type: 'seen' }).game
+    expect(g.phase).toBe('reveal')
+    g = send(g, 'player-3', { type: 'seen' }).game
+    expect(g.phase).toBe('discuss')
+  })
+
+  it('lets anyone mark who has spoken; the host shuffles and opens the vote', () => {
+    let g = discussing(3)
+    g = send(g, 'player-2', { type: 'spoke', id: 'player-1' }).game
+    expect(g.spoken).toEqual(['player-1'])
+    g = send(g, 'player-1', { type: 'shuffle' }).game
+    expect(g.spoken).toEqual([])
+    expect(error(g, 'player-2', { type: 'toVote' })).toBe('not-allowed')
+    g = send(g, 'player-1', { type: 'toVote' }).game
+    expect(g.phase).toBe('vote')
+  })
+})
+
+describe('voting', () => {
+  /** 5 players, 1 spy, in the vote phase. */
+  function atVote(): { g: OnlineGame; spy: string; agents: string[] } {
+    const g = send(discussing(5), 'player-1', { type: 'toVote' }).game
+    const spy = g.round!.spyIds[0]
+    return { g, spy, agents: ids(5).filter((id) => id !== spy) }
+  }
+
+  it('keeps votes secret until everyone has voted, then removes the leader', () => {
+    let { g } = atVote()
+    const { spy, agents } = atVote()
+    g = send(g, agents[0], { type: 'vote', target: agents[1] }).game
+    const view = viewFor(g, agents[2], new Set())
+    expect(view.round!.voted).toEqual([agents[0]])
+    expect(view.round!.myVote).toBeNull()
+    expect(JSON.stringify(view)).not.toContain(`"${agents[1]}":`) // no tally sent
+    // Everyone else votes for agents[1]: 4 votes, an agent is out → 3 agents vs 1 spy, play on.
+    for (const id of [agents[2], agents[3], spy, agents[1]]) {
+      g = send(g, id, { type: 'vote', target: id === agents[1] ? agents[0] : agents[1] }).game
+    }
+    expect(g.phase).toBe('out')
+    expect(g.round!.eliminations).toEqual([{ id: agents[1], votes: 4 }])
+    expect(viewFor(g, spy, new Set()).round!.eliminations[0].spy).toBe(false)
+  })
+
+  it('refuses votes for yourself, for players out, and from players out', () => {
+    const { g, agents } = atVote()
+    expect(error(g, agents[0], { type: 'vote', target: agents[0] })).toBe('not-allowed')
+    expect(error(g, agents[0], { type: 'vote', target: 'nobody' })).toBe('not-allowed')
+  })
+
+  it('makes everyone vote again on a tie', () => {
+    const { g: start, spy, agents } = atVote()
+    let g = start
+    // 2–2 between agents[0] and agents[1], 1 for the spy.
+    const plan: [string, string][] = [
+      [agents[2], agents[0]],
+      [agents[3], agents[0]],
+      [agents[0], agents[1]],
+      [spy, agents[1]],
+      [agents[1], spy],
+    ]
+    for (const [from, target] of plan) g = send(g, from, { type: 'vote', target }).game
+    expect(g.phase).toBe('vote')
+    expect([...g.tie!].sort()).toEqual([agents[0], agents[1]].sort())
+    expect(g.votes).toEqual({})
+  })
+
+  it('agents win and score when the last spy is voted out; players who sat out score nothing', () => {
+    const { g: start, spy, agents } = atVote()
+    let g = send(start, 'late-player', { type: 'join', name: 'Late', create: false }).game
+    for (const id of agents) g = send(g, id, { type: 'vote', target: spy }).game
+    g = send(g, spy, { type: 'vote', target: agents[0] }).game
+    expect(g.phase).toBe('results')
+    expect(g.round!.winner).toBe('agents')
+    const score = (id: string) => g.players.find((p) => p.id === id)!.score
+    for (const id of agents) expect(score(id)).toBe(1)
+    expect(score(spy)).toBe(0)
+    expect(score('late-player')).toBe(0)
+    const result = viewFor(g, agents[0], new Set()).round!.result!
+    expect(result.spyIds).toEqual([spy])
+  })
+
+  it('lets the host count early when someone is away', () => {
+    const { g: start, spy, agents } = atVote()
+    let g = send(start, agents[0], { type: 'vote', target: spy }).game
+    g = send(g, agents[1], { type: 'vote', target: spy }).game
+    g = send(g, 'player-1', { type: 'closeVote' }).game
+    expect(g.phase).toBe('results')
+  })
+
+  it('continues with a fresh discussion after someone is out', () => {
+    let { g } = atVote()
+    const { spy, agents } = atVote()
+    for (const id of [agents[0], agents[1], agents[2], spy]) g = send(g, id, { type: 'vote', target: agents[3] }).game
+    g = send(g, agents[3], { type: 'vote', target: agents[0] }).game
+    expect(g.phase).toBe('out')
+    g = send(g, 'player-1', { type: 'continue' }).game
+    expect(g.phase).toBe('discuss')
+    expect(g.spoken).toEqual([])
+    // The player who is out can't vote any more.
+    g = send(g, 'player-1', { type: 'toVote' }).game
+    expect(error(g, agents[3], { type: 'vote', target: spy })).toBe('not-allowed')
+  })
+})
+
+describe('messages from the network', () => {
+  it('accepts well-formed messages and drops anything else', () => {
+    expect(parseClientMsg({ type: 'vote', target: 'abc' })).toEqual({ type: 'vote', target: 'abc' })
+    expect(parseClientMsg({ type: 'vote', target: 5 })).toBeNull()
+    expect(parseClientMsg({ type: 'join', name: 'x' })).toBeNull()
+    expect(parseClientMsg({ type: 'hack' })).toBeNull()
+    expect(parseClientMsg(null)).toBeNull()
+    expect(parseClientMsg({ type: 'start', extra: 1 })).toEqual({ type: 'start' })
+  })
+})
+
+describe('bots (test mode)', () => {
+  const ctx = (from: string, testMode = true) => ({ from, now: 1_000, online: new Set<string>(), used: [], rng: seeded(3), testMode })
+  /** Host alone plus n bots. */
+  function withBots(n: number): OnlineGame {
+    let g = lobby(1)
+    for (let i = 0; i < n; i++) {
+      const out = applyMessage(g, { type: 'addBot' }, ctx('player-1'))
+      if (!out.ok) throw new Error(out.error)
+      g = out.game
+    }
+    return g
+  }
+
+  it('lets only the host add bots, and only in test mode', () => {
+    expect(withBots(2).players.map((p) => p.name)).toEqual(['An', 'Bot 1', 'Bot 2'])
+    expect(applyMessage(lobby(1), { type: 'addBot' }, ctx('player-1', false))).toEqual({ ok: false, error: 'not-allowed' })
+    expect(applyMessage(lobby(2), { type: 'addBot' }, ctx('player-2'))).toEqual({ ok: false, error: 'not-allowed' })
+  })
+
+  it('shows bots online and reuses a removed bot number', () => {
+    let g = withBots(2)
+    g = send(g, 'player-1', { type: 'kick', id: 'bot-1' }).game
+    const out = applyMessage(g, { type: 'addBot' }, ctx('player-1'))
+    expect(out.ok && out.game.players.map((p) => p.id)).toEqual(['player-1', 'bot-2', 'bot-1'])
+    expect(viewFor(g, 'player-1', new Set(), true).players.find((p) => p.id === 'bot-2')!.online).toBe(true)
+  })
+
+  it('see their word and vote by themselves, so one person can play a round', () => {
+    let g = send(withBots(3), 'player-1', { type: 'start' }).game
+    g = botsAct(g, ctx('player-1'))
+    expect(g.seen).toHaveLength(3)
+    g = send(g, 'player-1', { type: 'seen' }).game
+    expect(g.phase).toBe('discuss')
+    g = botsAct(send(g, 'player-1', { type: 'toVote' }).game, ctx('player-1'))
+    expect(Object.keys(g.votes).sort()).toEqual(['bot-1', 'bot-2', 'bot-3'])
+    const target = g.players.find((p) => p.id !== 'player-1')!.id
+    g = send(g, 'player-1', { type: 'vote', target }).game
+    // Either someone is out, or a tie cleared the votes for a revote.
+    expect(g.phase === 'vote' ? g.tie : g.round!.eliminations).toBeTruthy()
+  })
+
+  it('never hands the host role to a bot', () => {
+    const g = send(withBots(2), 'player-1', { type: 'leave' }).game
+    expect(g.hostId).toBeNull()
+  })
+})

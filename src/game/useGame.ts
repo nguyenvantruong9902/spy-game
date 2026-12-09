@@ -16,11 +16,6 @@ const SAVE_VERSION = 3
 
 type Saved = Partial<GameState> & { saveVersion?: number }
 
-/** Room from a shared link like /?room=K7QD2M, if any. */
-function roomFromUrl(): string | null {
-  return normalizeRoomCode(new URLSearchParams(location.search).get('room'))
-}
-
 /**
  * Players, scores, settings (incl. room code) and the current round live in the browser.
  * Played words live online, per room (see worker/).
@@ -53,11 +48,9 @@ function load(): GameState {
   } catch {
     state = initialState
   }
-  const linked = roomFromUrl()
-  const roomCode = linked ?? normalizeRoomCode(state.settings.roomCode) ?? newRoomCode()
-  // Joining a room from a link starts with that room's list, not this device's old one.
-  const usedWords = linked && linked !== state.settings.roomCode ? [] : state.usedWords
-  return { ...state, settings: { ...state.settings, roomCode }, usedWords }
+  // This phone's own played-words list online (?room= links are for online rooms now).
+  const roomCode = normalizeRoomCode(state.settings.roomCode) ?? newRoomCode()
+  return { ...state, settings: { ...state.settings, roomCode } }
 }
 
 function saveToBrowser(state: GameState) {
@@ -82,11 +75,6 @@ export function useGame() {
   const synced = useRef<{ room: string; keys: string[] } | null>(null)
 
   useEffect(() => saveToBrowser(state), [state])
-
-  // The ?room= link has been applied (and saved); tidy the address bar.
-  useEffect(() => {
-    if (location.search.includes('room=')) history.replaceState(null, '', location.pathname)
-  }, [])
 
   useEffect(() => {
     currentRoom.current = room

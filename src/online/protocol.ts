@@ -1,0 +1,89 @@
+/**
+ * Online play: every phone connects to its room's server over a WebSocket.
+ * The server keeps the one true game and sends each player a personal View
+ * (their own word only — never who the spies are until the round ends).
+ */
+import type { EndReason, Winner } from '../game/types'
+
+export type OnlinePhase = 'lobby' | 'reveal' | 'discuss' | 'vote' | 'out' | 'results'
+
+/** Messages a phone sends. Host-only ones are marked. */
+export type ClientMsg =
+  | { type: 'join'; name: string; create: boolean }
+  | { type: 'settings'; spyCount?: number; minutes?: number } // host, lobby
+  | { type: 'kick'; id: string } // host, lobby
+  | { type: 'addBot' } // host, lobby, only when the server runs with TEST_MODE=true
+  | { type: 'start' } // host: lobby or results → new round
+  | { type: 'seen' } // I've seen my word
+  | { type: 'startDiscuss' } // host: stop waiting for everyone to see their word
+  | { type: 'spoke'; id: string } // toggle "has described" for a player
+  | { type: 'shuffle' } // host
+  | { type: 'timer'; run: boolean } // host
+  | { type: 'toVote' } // host
+  | { type: 'backToDiscuss' } // host
+  | { type: 'vote'; target: string | null } // my vote (null takes it back)
+  | { type: 'closeVote' } // host: count the votes cast so far
+  | { type: 'continue' } // host: after someone is voted out
+  | { type: 'toLobby' } // host
+  | { type: 'claimHost' } // anyone, when the host is offline
+  | { type: 'leave' }
+
+export type ErrorCode = 'not-found' | 'full' | 'name-taken' | 'bad-name' | 'not-allowed' | 'bad-request'
+
+export type ServerMsg =
+  | { type: 'state'; view: View; serverNow: number }
+  | { type: 'error'; code: ErrorCode }
+
+export interface ViewPlayer {
+  id: string
+  name: string
+  score: number
+  online: boolean
+  /** Dealt into the current round (late joiners wait for the next one). */
+  inRound: boolean
+  /** Voted out this round. */
+  out: boolean
+}
+
+export interface ViewRound {
+  packId: string
+  /** This phone's word (WordItem id); null when not playing this round. */
+  myWord: string | null
+  spyCount: number
+  /** Players who have seen their word (reveal phase). */
+  seen: string[]
+  speakOrder: string[]
+  /** Players who already described their word in this discussion. */
+  spoken: string[]
+  timer: { endsAt: number | null; remainingMs: number; untimed: boolean }
+  /** Who has voted (not for whom). */
+  voted: string[]
+  myVote: string | null
+  /** Players tied on the last count; everyone votes again. */
+  tie: string[] | null
+  /** Voted out so far, with their roles revealed. */
+  eliminations: { id: string; votes: number; spy: boolean }[]
+  spiesLeft: number
+  /** Filled in once the round is over. */
+  result: { winner: Winner; reason: EndReason; word: string; spyWord: string; spyIds: string[] } | null
+}
+
+export interface View {
+  code: string
+  you: string
+  hostId: string | null
+  phase: OnlinePhase
+  players: ViewPlayer[]
+  settings: { spyCount: number; minutes: number }
+  round: ViewRound | null
+  /** The server runs with TEST_MODE=true: the host may add bot players. */
+  testMode: boolean
+}
+
+/** Player ids are random UUIDs kept on each phone. */
+export const PLAYER_ID = /^[A-Za-z0-9-]{8,64}$/
+export const MAX_NAME_LENGTH = 20
+
+/** Bot players (test mode) have ids starting with this; real phones may not use it. */
+export const BOT_PREFIX = 'bot-'
+export const isBot = (id: string) => id.startsWith(BOT_PREFIX)

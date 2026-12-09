@@ -562,18 +562,7 @@ input::placeholder {
 .bank-summary {
   color: var(--muted);
   font-size: 0.9rem;
-  margin: 0 0 0.75rem;
-}
-.room-row {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-.room-label {
-  flex: 1;
-  white-space: nowrap;
-  font-weight: 800;
+  margin: 0;
 }
 .room-code {
   font-family: ui-monospace, Consolas, monospace;
@@ -583,17 +572,6 @@ input::placeholder {
   color: #8a5a00;
   border-radius: 10px;
   padding: 0.1rem 0.45rem;
-}
-.room-join {
-  margin-top: 0.75rem;
-}
-.room-join input {
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.room-actions {
-  justify-content: space-between;
-  margin-top: 0.25rem;
 }
 
 /* ---------- reveal ---------- */
@@ -912,4 +890,101 @@ input::placeholder {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ---------- online ---------- */
+.online-card {
+  background: linear-gradient(160deg, #fff, #ffeef6);
+}
+.row.two > * {
+  flex: 1;
+}
+.section-title {
+  margin: 0.4rem 0 -0.4rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 1rem;
+}
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.form-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 800;
+}
+.code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 1.2rem;
+  text-align: center;
+}
+.big-code {
+  display: inline-block;
+  font-size: 2.2rem;
+  letter-spacing: 0.2em;
+  padding: 0.2rem 0.8rem;
+  margin: 0.4rem 0;
+}
+.room-pill {
+  flex: 1;
+  font-weight: 800;
+}
+.conn-banner {
+  text-align: center;
+  background: #fff3cd;
+  color: #8a5a00;
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+button.claim-host {
+  width: 100%;
+  margin-bottom: 0.75rem;
+  background: #fff8e1;
+  border-color: var(--sun);
+  box-shadow: 0 3px 0 #f5d27a;
+}
+.waiting {
+  text-align: center;
+  font-weight: 800;
+  color: var(--muted);
+  background: var(--surface);
+  border: 2px dashed var(--border);
+  border-radius: 999px;
+  padding: 0.9rem;
+  margin: 0;
+}
+.player-name.offline {
+  opacity: 0.5;
+}
+.dot-offline {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #c9bfd3;
+  margin-right: 0.4rem;
+}
+button.peek {
+  align-self: center;
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  background: #f3ecff;
+  border-color: #d9c8ff;
+  box-shadow: 0 3px 0 #d9c8ff;
+}
+.chips li.voted {
+  border-color: #a8e8cf;
+  background: #effcf6;
+}
+.chips li.not-voted {
+  opacity: 0.65;
+}
+.spin {
+  animation: wiggle 1s ease-in-out infinite;
 }

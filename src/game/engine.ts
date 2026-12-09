@@ -39,7 +39,8 @@ export function maxSpies(playerCount: number): number {
 
 /** crypto.randomUUID only exists in secure contexts; phones on a LAN IP over http aren't one. */
 function newId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  const { crypto } = globalThis as { crypto?: { randomUUID?: () => string } }
+  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
 
 export function createPlayer(name: string, id: string = newId()): Player {
