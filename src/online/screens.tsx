@@ -6,7 +6,7 @@ import { MAX_MINUTES, MAX_PLAYERS, maxSpies, MIN_PLAYERS, POINTS, UNLIMITED_MINU
 import { roomLink } from '../game/rooms'
 import type { Lang } from '../game/types'
 import type { Strings } from '../i18n/strings'
-import type { ClientMsg, View, ViewPlayer } from './protocol'
+import { isBot, type ClientMsg, type View, type ViewPlayer } from './protocol'
 
 export interface ScreenProps {
   view: View
@@ -425,8 +425,8 @@ export function OutPopup({ view, t, send, hostAway }: ScreenProps & { hostAway: 
       <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="out-title">
         <header className={`banner ${last.spy ? 'spy' : 'agent'}`}>
           <Avatar name={who} size="lg" />
-          <h1 id="out-title">{t.isOut(who)}</h1>
-          <p className="muted">{t.votesShort(last.votes)}</p>
+          <h1 id="out-title">{last.left ? t.leftRound(who) : t.isOut(who)}</h1>
+          <p className="muted">{last.left ? t.leftByHost : t.votesShort(last.votes)}</p>
           <p className="role-line">{last.spy ? t.wasSpy(who) : t.wasAgent(who)}</p>
         </header>
 
@@ -459,6 +459,30 @@ export function OutPopup({ view, t, send, hostAway }: ScreenProps & { hostAway: 
         </div>
       </div>
     </div>
+  )
+}
+
+/** Host only, during a round: offline players can be taken out so the game doesn't wait on them. */
+export function OfflinePlayers({ view, t, send }: ScreenProps) {
+  const { me, isHost, alive } = useRoomInfo(view)
+  if (!isHost) return null
+  // Test bots never go offline, so in test mode they're listed too (to try this out).
+  const away = alive.filter((p) => p.id !== me.id && (!p.online || (view.testMode && isBot(p.id))))
+  if (away.length === 0) return null
+  return (
+    <ul className="offline-list">
+      {away.map((p) => (
+        <li key={p.id}>
+          <span>{p.online ? t.botNotice(p.name) : t.offlineNotice(p.name)}</span>
+          <button
+            className="small-btn"
+            onClick={() => confirm(t.removeOfflineConfirm(p.name)) && send({ type: 'removeOffline', id: p.id })}
+          >
+            {t.removeOffline}
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -514,7 +538,7 @@ export function ResultsScreen({ view, t, lang, send }: ScreenProps) {
                 <span className="player-name">
                   {name(e.id)} {e.spy ? '🕶️' : '🙂'}
                 </span>
-                <span className="score">{t.votesShort(e.votes)}</span>
+                <span className="score">{e.left ? t.leftShort : t.votesShort(e.votes)}</span>
               </li>
             ))}
           </ol>

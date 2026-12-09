@@ -1,9 +1,10 @@
 import { DurableObject } from 'cloudflare:workers'
-import { isBot, PLAYER_ID, type ServerMsg } from '../src/online/protocol'
+import { isBot, PLAYER_ID, type IceServer, type ServerMsg, type View, type VoiceMsg } from '../src/online/protocol'
 import { applyMessage, botsAct, newGame, parseClientMsg, viewFor, type OnlineGame } from './onlineGame'
 import { D1Store } from './store'
+import { fetchIceServers, isVoiceType, parseVoiceMsg, TURN_TTL_SECONDS, type TurnEnv } from './voice'
 
-export interface RoomEnv {
+export interface RoomEnv extends TurnEnv {
   DB: D1Database
   /** "true" lets the host add bot players (set in .dev.vars or wrangler.jsonc vars). */
   TEST_MODE?: string
@@ -11,11 +12,14 @@ export interface RoomEnv {
 
 interface Attachment {
   player: string
+  /** Set while this phone is in voice chat. */
+  voice?: { muted: boolean }
 }
 
 /** Rooms nobody has touched for this long are deleted. */
 const IDLE_MS = 24 * 60 * 60 * 1000
-const MAX_MESSAGE_BYTES = 2_000
+// Voice handshakes (SDP) can be a few KB.
+const MAX_MESSAGE_BYTES = 24_000
 
 /**
  * One online room (one per room code). Phones connect with a WebSocket; the room keeps the
@@ -24,6 +28,8 @@ const MAX_MESSAGE_BYTES = 2_000
  */
 export class GameRoom extends DurableObject<RoomEnv> {
   private game: OnlineGame | null = null
+  /** TURN passwords, reused until halfway through their lifetime. */
+  private ice: { servers: IceServer[]; until: number } | null = null
 
   /** GET /api/rooms/:code/ws?player=<id> with an Upgrade: websocket header. */
   async fetch(request: Request): Promise<Response> {
@@ -52,8 +58,13 @@ export class GameRoom extends DurableObject<RoomEnv> {
     } catch {
       return
     }
-    const msg = parseClientMsg(parsed)
     const { player } = ws.deserializeAttachment() as Attachment
+    if (isVoiceType((parsed as { type?: unknown } | null)?.type)) {
+      const voice = parseVoiceMsg(parsed)
+      if (!voice) return send(ws, { type: 'error', code: 'bad-request' })
+      return this.onVoice(ws, player, voice)
+    }
+    const msg = parseClientMsg(parsed)
     if (!msg) return send(ws, { type: 'error', code: 'bad-request' })
 
     const game = await this.load()
@@ -79,6 +90,34 @@ export class GameRoom extends DurableObject<RoomEnv> {
     }
     if (msg.type === 'leave') ws.close(1000, 'left')
     this.broadcast(result.game)
+  }
+
+  /** Voice chat: never stored, only relayed. Only players of this room take part. */
+  private async onVoice(ws: WebSocket, player: string, msg: VoiceMsg): Promise<void> {
+    const game = await this.load()
+    if (!game.players.some((p) => p.id === player)) return send(ws, { type: 'error', code: 'not-allowed' })
+    const me = ws.deserializeAttachment() as Attachment
+    switch (msg.type) {
+      case 'voice':
+        ws.serializeAttachment({ player, ...(msg.on && { voice: { muted: msg.muted } }) } satisfies Attachment)
+        this.broadcast(game)
+        return
+      case 'signal':
+        // Only between two phones that are both in voice.
+        if (!me.voice) return
+        for (const socket of this.ctx.getWebSockets(msg.to)) {
+          const them = socket.deserializeAttachment() as Attachment
+          if (them.player === msg.to && them.voice) send(socket, { type: 'signal', from: player, signal: msg.signal })
+        }
+        return
+      case 'iceServers':
+        if (!this.ice || this.ice.until < Date.now()) {
+          const servers = await fetchIceServers(this.env)
+          this.ice = { servers, until: Date.now() + (TURN_TTL_SECONDS * 1000) / 2 }
+        }
+        send(ws, { type: 'iceServers', iceServers: this.ice.servers })
+        return
+    }
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
@@ -128,14 +167,26 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return ids
   }
 
+  /** Players in voice chat (a closing socket leaves voice). */
+  private voice(except?: WebSocket): View['voice'] {
+    const members = new Map<string, boolean>()
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket === except || socket.readyState !== WebSocket.OPEN) continue
+      const { player, voice } = socket.deserializeAttachment() as Attachment
+      if (voice) members.set(player, voice.muted)
+    }
+    return [...members].map(([id, muted]) => ({ id, muted }))
+  }
+
   private broadcast(game: OnlineGame, except?: WebSocket): void {
     const online = this.online(except)
+    const voice = this.voice(except)
     const serverNow = Date.now()
     for (const socket of this.ctx.getWebSockets()) {
       if (socket === except) continue
       const { player } = socket.deserializeAttachment() as Attachment
       if (!game.players.some((p) => p.id === player)) continue
-      send(socket, { type: 'state', view: viewFor(game, player, online, this.testMode), serverNow })
+      send(socket, { type: 'state', view: viewFor(game, player, online, this.testMode, voice), serverNow })
     }
   }
 }

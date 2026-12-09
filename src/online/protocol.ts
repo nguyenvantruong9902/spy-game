@@ -12,6 +12,7 @@ export type ClientMsg =
   | { type: 'join'; name: string; create: boolean }
   | { type: 'settings'; spyCount?: number; minutes?: number } // host, lobby
   | { type: 'kick'; id: string } // host, lobby
+  | { type: 'removeOffline'; id: string } // host, during a round: take an offline player out of it
   | { type: 'addBot' } // host, lobby, only when the server runs with TEST_MODE=true
   | { type: 'start' } // host: lobby or results → new round
   | { type: 'seen' } // I've seen my word
@@ -26,12 +27,35 @@ export type ClientMsg =
   | { type: 'toLobby' } // host
   | { type: 'claimHost' } // anyone, when the host is offline
   | { type: 'leave' }
+  | VoiceMsg
+
+/**
+ * Voice chat: phones send audio straight to each other (WebRTC). The room only relays the
+ * handshake between two phones and lists who is in voice; it never sees the audio.
+ */
+export type VoiceMsg =
+  | { type: 'voice'; on: boolean; muted: boolean } // join / leave voice, mute my mic
+  | { type: 'signal'; to: string; signal: Signal } // handshake data for one other phone
+  | { type: 'iceServers' } // ask for connection servers (STUN, and the TURN relay if set up)
+
+/** WebRTC handshake data passed between two phones. */
+export type Signal =
+  | { description: { type: 'offer' | 'answer'; sdp: string } }
+  | { candidate: { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null } }
+
+export interface IceServer {
+  urls: string | string[]
+  username?: string
+  credential?: string
+}
 
 export type ErrorCode = 'not-found' | 'full' | 'name-taken' | 'bad-name' | 'not-allowed' | 'bad-request'
 
 export type ServerMsg =
   | { type: 'state'; view: View; serverNow: number }
   | { type: 'error'; code: ErrorCode }
+  | { type: 'signal'; from: string; signal: Signal }
+  | { type: 'iceServers'; iceServers: IceServer[] }
 
 export interface ViewPlayer {
   id: string
@@ -61,7 +85,7 @@ export interface ViewRound {
   /** Players tied on the last count; everyone votes again. */
   tie: string[] | null
   /** Voted out so far, with their roles revealed. */
-  eliminations: { id: string; votes: number; spy: boolean }[]
+  eliminations: { id: string; votes: number; spy: boolean; left?: boolean }[]
   spiesLeft: number
   /** Filled in once the round is over. */
   result: { winner: Winner; reason: EndReason; word: string; spyWord: string; spyIds: string[] } | null
@@ -77,6 +101,15 @@ export interface View {
   round: ViewRound | null
   /** The server runs with TEST_MODE=true: the host may add bot players. */
   testMode: boolean
+  /** Players in voice chat right now. */
+  voice: { id: string; muted: boolean }[]
+}
+
+/** Voted-out players may listen to voice chat but not talk until the round is over. */
+export function canTalk(view: View, id: string): boolean {
+  const p = view.players.find((x) => x.id === id)
+  const midRound = view.phase !== 'lobby' && view.phase !== 'results'
+  return !(midRound && p?.inRound && p.out)
 }
 
 /** Player ids are random UUIDs kept on each phone. */

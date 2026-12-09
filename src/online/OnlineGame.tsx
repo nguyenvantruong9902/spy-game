@@ -1,10 +1,13 @@
 import { useMemo } from 'react'
 import { PlayerNames } from '../components/playerNames'
+import { Speaking } from '../components/speaking'
 import type { Lang } from '../game/types'
 import { STRINGS } from '../i18n/strings'
-import { DiscussScreen, LobbyScreen, OutPopup, ResultsScreen, RevealScreen, VoteScreen } from './screens'
+import { DiscussScreen, LobbyScreen, OfflinePlayers, OutPopup, ResultsScreen, RevealScreen, VoteScreen } from './screens'
 import { saveSession, type Session } from './session'
 import { useRoom, type FatalError } from './useRoom'
+import { useVoice } from './useVoice'
+import { VoiceBar, VoiceButton } from './VoiceBar'
 
 interface Props {
   session: Session
@@ -16,11 +19,17 @@ interface Props {
 /** One online room on this phone: connection, top bar, and the screen for the current phase. */
 export function OnlineGame({ session, lang, onExit }: Props) {
   const t = STRINGS[lang]
-  const { view, connection, fatal, offset, send } = useRoom(session)
+  const { view, connection, fatal, offset, send, subscribe } = useRoom(session)
   const names = useMemo(() => view?.players.map((p) => p.name) ?? [], [view?.players])
+  const { chat, ui } = useVoice(view, connection, send, subscribe)
+  const speaking = useMemo(
+    () => new Set(ui.speaking.map((id) => view?.players.find((p) => p.id === id)?.name ?? '')),
+    [ui.speaking, view?.players],
+  )
 
   function leave() {
     if (!confirm(t.leaveConfirm)) return
+    chat.leave()
     send({ type: 'leave' })
     saveSession(null)
     onExit()
@@ -101,6 +110,7 @@ export function OnlineGame({ session, lang, onExit }: Props) {
 
   return (
     <PlayerNames.Provider value={names}>
+      <Speaking.Provider value={speaking}>
       <div className="lockable" inert={locked}>
       <nav className="topbar">
         {inRound ? (
@@ -116,19 +126,23 @@ export function OnlineGame({ session, lang, onExit }: Props) {
             🔑 <strong className="room-code">{view.code}</strong>
           </span>
         )}
+        <VoiceButton view={view} t={t} chat={chat} ui={ui} />
         <button className="quit" onClick={leave} aria-label={t.leaveRoom} title={t.leaveRoom}>
           🚪
         </button>
       </nav>
       {connection !== 'open' && <p className="conn-banner">{t.reconnecting}</p>}
+      <VoiceBar view={view} t={t} chat={chat} ui={ui} />
       {hostAway && view.hostId !== view.you && !locked && (
         <button className="claim-host" onClick={() => send({ type: 'claimHost' })}>
           {t.claimHost}
         </button>
       )}
+      {(phase === 'reveal' || phase === 'discuss' || phase === 'vote') && <OfflinePlayers {...props} />}
       {screen}
       </div>
       {locked && <OutPopup {...props} hostAway={hostAway && view.hostId !== view.you} />}
+      </Speaking.Provider>
     </PlayerNames.Provider>
   )
 }

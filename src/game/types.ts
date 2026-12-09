@@ -52,6 +52,8 @@ export type EndReason =
 export interface Elimination {
   id: string
   votes: number
+  /** Removed by the host for being offline (online play), not voted out. */
+  left?: boolean
 }
 
 export interface Round {

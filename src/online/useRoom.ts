@@ -8,6 +8,9 @@ export type FatalError = Extract<ErrorCode, 'not-found' | 'full' | 'name-taken' 
 
 const FATAL: readonly string[] = ['not-found', 'full', 'name-taken', 'bad-name']
 
+/** Server messages that aren't room state (voice chat handshakes). */
+export type RoomEvent = Extract<ServerMsg, { type: 'signal' | 'iceServers' }>
+
 /**
  * Live connection to an online room. Sends "join" on every (re)connect, keeps the latest view,
  * and reconnects with backoff when the network drops (phones sleep, switch networks…).
@@ -19,6 +22,7 @@ export function useRoom(session: Session) {
   /** Server clock minus this phone's clock, for the shared timer. */
   const [offset, setOffset] = useState(0)
   const socket = useRef<WebSocket | null>(null)
+  const listeners = useRef(new Set<(e: RoomEvent) => void>())
 
   useEffect(() => {
     let stopped = false
@@ -42,6 +46,8 @@ export function useRoom(session: Session) {
         if (msg.type === 'state') {
           setOffset(msg.serverNow - Date.now())
           setView(msg.view)
+        } else if (msg.type !== 'error') {
+          for (const listen of listeners.current) listen(msg)
         } else if (FATAL.includes(msg.code)) {
           stopped = true
           setFatal(msg.code as FatalError)
@@ -83,7 +89,13 @@ export function useRoom(session: Session) {
     if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
   }, [])
 
+  /** Listen to voice chat messages; returns a function that stops listening. */
+  const subscribe = useCallback((listen: (e: RoomEvent) => void) => {
+    listeners.current.add(listen)
+    return () => void listeners.current.delete(listen)
+  }, [])
+
   // A state that no longer lists this phone means it was removed from the room.
   const removed = view !== null && !view.players.some((p) => p.id === view.you)
-  return { view, connection, fatal: fatal ?? (removed ? 'kicked' : null), offset, send }
+  return { view, connection, fatal: fatal ?? (removed ? 'kicked' : null), offset, send, subscribe }
 }

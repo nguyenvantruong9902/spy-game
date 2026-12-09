@@ -120,7 +120,11 @@ function count(game: OnlineGame): OnlineGame {
   for (const target of Object.values(game.votes)) tally[target] = (tally[target] ?? 0) + 1
   const leaders = topVoted(tally)
   if (leaders.length !== 1) return { ...game, votes: {}, tie: leaders }
-  const next = eliminate(roundPlayers(game), round, leaders[0], tally[leaders[0]])
+  return afterElimination(game, eliminate(roundPlayers(game), round, leaders[0], tally[leaders[0]]))
+}
+
+/** Someone just left the round: show who (phase 'out'), or end it if that decided the winner. */
+function afterElimination(game: OnlineGame, next: Round): OnlineGame {
   if (!next.winner) return { ...game, phase: 'out', round: next, votes: {}, tie: null }
   // Only players dealt into this round score.
   const scored = new Map(applyScores(roundPlayers(game), next).map((p) => [p.id, p.score]))
@@ -180,6 +184,19 @@ export function applyMessage(game: OnlineGame, msg: ClientMsg, ctx: Context): Ou
         while (taken(n)) n++
         return ok({ ...game, players: [...game.players, { id: `${BOT_PREFIX}${n}`, name: `Bot ${n}`, score: 0 }] })
       })
+    case 'removeOffline':
+      return hostOnly(() => {
+        if (!round || !['reveal', 'discuss', 'vote'].includes(game.phase)) return fail('not-allowed')
+        const target = alive(game).find((p) => p.id === msg.id)
+        // Only players whose phone is offline (or test bots), and never the host.
+        if (!target || target.id === from) return fail('not-allowed')
+        const away = !ctx.online.has(target.id) || (ctx.testMode === true && isBot(target.id))
+        if (!away) return fail('not-allowed')
+        const next = eliminate(roundPlayers(game), round, target.id, 0)
+        const eliminations = next.eliminations.map((e) => (e.id === target.id ? { ...e, left: true } : e))
+        const spoken = game.spoken.filter((id) => id !== target.id)
+        return ok(afterElimination({ ...game, spoken }, { ...next, eliminations }))
+      })
     case 'start':
       return hostOnly(() =>
         game.phase === 'lobby' || game.phase === 'results' ? deal(game, ctx) : fail('not-allowed'),
@@ -187,7 +204,7 @@ export function applyMessage(game: OnlineGame, msg: ClientMsg, ctx: Context): Ou
     case 'seen': {
       if (game.phase !== 'reveal' || !round || !round.speakOrder.includes(from)) return fail('not-allowed')
       const seen = game.seen.includes(from) ? game.seen : [...game.seen, from]
-      const everyone = round.speakOrder.every((id) => seen.includes(id))
+      const everyone = alive(game).every((p) => seen.includes(p.id))
       return ok({ ...game, seen, phase: everyone ? 'discuss' : 'reveal' })
     }
     case 'startDiscuss':
@@ -294,7 +311,13 @@ export function botsAct(game: OnlineGame, ctx: Context): OnlineGame {
 }
 
 /** What one player may see. */
-export function viewFor(game: OnlineGame, you: string, online: ReadonlySet<string>, testMode = false): View {
+export function viewFor(
+  game: OnlineGame,
+  you: string,
+  online: ReadonlySet<string>,
+  testMode = false,
+  voice: View['voice'] = [],
+): View {
   const round = game.round
   const dealt = new Set(round?.speakOrder ?? [])
   const out = new Set(round?.eliminations.map((e) => e.id) ?? [])
@@ -337,6 +360,7 @@ export function viewFor(game: OnlineGame, you: string, online: ReadonlySet<strin
         : null,
     },
     testMode,
+    voice: voice.filter((v) => game.players.some((p) => p.id === v.id)),
   }
 }
 
@@ -357,6 +381,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
         ...(typeof m.minutes === 'number' && { minutes: m.minutes }),
       }
     case 'kick':
+    case 'removeOffline':
     case 'spoke':
       return str(m.id) ? { type: m.type, id: m.id as string } : null
     case 'timer':

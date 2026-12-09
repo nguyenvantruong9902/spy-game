@@ -40,6 +40,20 @@ pnpm build
 The server holds the game, so a phone that locks or reloads rejoins where it was. If the host goes offline, anyone can tap to become host.
 Rooms are deleted after 24 hours without play. Anyone who knows a code can join, so codes keep groups apart but are not secret.
 
+**Voice chat:** tap 🎙️ in the top bar to talk with everyone in the room (the phone asks for the mic once).
+Tap 🎤 again to mute; tap someone in the voice bar to mute them on your phone only. Players voted out mid-round can listen but not talk until the round ends.
+Audio goes straight between phones (WebRTC); the room only passes the connection handshake and never hears anything. The mic needs https, so try voice on the live site, not on `http://192.168.x.x`.
+
+Phones on mobile data often can't reach each other directly and need a relay (Cloudflare Realtime TURN, free monthly allowance). Without it voice still works on the same Wi-Fi.
+To turn the relay on: Cloudflare dashboard → **Realtime** → **TURN Server** → **Create**, then save its two values as Worker secrets:
+
+```bash
+pnpm exec wrangler secret put TURN_KEY_ID          # the "Turn Token ID"
+pnpm exec wrangler secret put TURN_KEY_API_TOKEN   # the "API Token"
+```
+
+The server turns them into short-lived relay passwords for players in a room only (`worker/voice.ts`); the key never reaches the browser.
+
 **Test mode (bots):** to try a whole online game alone, set `TEST_MODE=true`. The host then sees **🤖 Thêm bot** in the lobby; bots see their word and vote for a random player by themselves (the host still marks who has spoken and opens the vote).
 Rooms in test mode deal only the 8 words in `src/data/packs/test.ts` (never the real packs), so the list runs out after a few rounds and starts over.
 

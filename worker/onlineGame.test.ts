@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ClientMsg } from '../src/online/protocol'
+import { canTalk, type ClientMsg } from '../src/online/protocol'
 import { applyMessage, botsAct, newGame, parseClientMsg, roundPlayers, viewFor, type OnlineGame } from './onlineGame'
 
 /** Deterministic PRNG (mulberry32). */
@@ -329,5 +329,67 @@ describe('test words (test mode)', () => {
     // Test words were cleared at least once (the count went back down to 2).
     expect([...rounds]).toContain(2)
     expect(Math.max(...rounds)).toBeLessThanOrEqual(8)
+  })
+})
+
+describe('removing offline players during a round', () => {
+  const online = (ids: string[]) => ({ now: 1_000, online: new Set(ids), used: [], rng: seeded(3) })
+  const discussingWithSpy = () => {
+    const g = discussing(5)
+    const spy = g.round!.spyIds[0]
+    return { g, spy, agents: ids(5).filter((id) => id !== spy && id !== 'player-1') }
+  }
+
+  it('lets only the host remove a player who is offline', () => {
+    const { g, agents } = discussingWithSpy()
+    const away = agents[0]
+    const everyoneElse = ids(5).filter((id) => id !== away)
+    const msg = { type: 'removeOffline', id: away } as const
+    // Not the host, or the player is still online → refused.
+    expect(applyMessage(g, msg, { from: agents[1], ...online(everyoneElse) }).ok).toBe(false)
+    expect(applyMessage(g, msg, { from: 'player-1', ...online(ids(5)) }).ok).toBe(false)
+    const out = applyMessage(g, msg, { from: 'player-1', ...online(everyoneElse) })
+    expect(out.ok && out.game.phase).toBe('out')
+    expect(out.ok && out.game.round!.eliminations).toEqual([{ id: away, votes: 0, left: true }])
+  })
+
+  it('ends the round when the offline player was the last spy', () => {
+    const { g, spy } = discussingWithSpy()
+    expect(spy).not.toBe('player-1') // the host can't remove themselves (fixed seed)
+    const out = applyMessage(g, { type: 'removeOffline', id: spy }, { from: 'player-1', ...online(['player-1']) })
+    expect(out.ok && out.game.phase).toBe('results')
+    expect(out.ok && out.game.round!.reason).toBe('spies-caught')
+  })
+
+  it('lets the vote finish without them', () => {
+    let { g } = discussingWithSpy()
+    const { spy, agents } = discussingWithSpy()
+    g = send(g, 'player-1', { type: 'toVote' }).game
+    const away = agents[0]
+    // Everyone but the offline player votes for another agent: nobody is counted yet.
+    const target = agents[1]
+    for (const id of ids(5).filter((id) => id !== away)) {
+      g = send(g, id, { type: 'vote', target: id === target ? spy : target }).game
+    }
+    expect(g.phase).toBe('vote')
+    const out = applyMessage(g, { type: 'removeOffline', id: away }, { from: 'player-1', ...online(['player-1']) })
+    expect(out.ok && out.game.phase).toBe('out')
+  })
+})
+
+describe('voice chat', () => {
+  it('lists who is in voice, and lets voted-out players only listen until the round ends', () => {
+    let g = discussing(5)
+    const spy = g.round!.spyIds[0]
+    const out = ids(5).find((id) => id !== spy && id !== 'player-1')!
+    const voice = [{ id: out, muted: false }, { id: 'gone', muted: true }]
+    expect(viewFor(g, 'player-1', new Set(), false, voice).voice).toEqual([{ id: out, muted: false }])
+    expect(canTalk(viewFor(g, out, new Set()), out)).toBe(true)
+    g = send(g, 'player-1', { type: 'toVote' }).game
+    for (const id of ids(5)) g = send(g, id, { type: 'vote', target: id === out ? spy : out }).game
+    expect(canTalk(viewFor(g, out, new Set()), out)).toBe(false)
+    expect(canTalk(viewFor(g, out, new Set()), 'player-1')).toBe(true)
+    g = send(g, 'player-1', { type: 'toLobby' }).game
+    expect(canTalk(viewFor(g, out, new Set()), out)).toBe(true)
   })
 })
