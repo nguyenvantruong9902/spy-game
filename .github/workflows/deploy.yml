@@ -1,7 +1,14 @@
 # Push to main → test, lint, then deploy to Cloudflare (https://spy-game.babyberry.workers.dev).
-# Needs two repository secrets (Settings → Secrets and variables → Actions):
-#   CLOUDFLARE_API_TOKEN   – token from the "Edit Cloudflare Workers" template, plus D1 Edit
-#   CLOUDFLARE_ACCOUNT_ID  – the account id (Workers & Pages overview, right side)
+# Also runs by hand: Actions → Deploy → Run workflow (e.g. after changing a variable or secret).
+#
+# Settings → Secrets and variables → Actions:
+#   Repository secrets (required)
+#     CLOUDFLARE_API_TOKEN   – token from the "Edit Cloudflare Workers" template, plus D1 Edit
+#     CLOUDFLARE_ACCOUNT_ID  – the account id (Workers & Pages overview, right side)
+#   Repository secrets (optional: voice chat relay for phones on mobile data)
+#     TURN_KEY_ID, TURN_KEY_API_TOKEN – Cloudflare dashboard → Realtime → TURN Server
+#   Repository variables (optional)
+#     TEST_MODE – "true" or "false"; overrides wrangler.jsonc (bot players + test words)
 name: Deploy
 
 on:
@@ -16,7 +23,21 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      - name: Check Cloudflare secrets
+        run: |
+          missing=0
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret $name is empty or missing. Add it under Settings → Secrets and variables → Actions → Repository secrets (not Environment, Dependabot or Codespaces secrets), spelled exactly $name."
+              missing=1
+            fi
+          done
+          exit $missing
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -36,8 +57,23 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Build
+        run: pnpm exec tsc -b && pnpm exec vite build
+
       - name: Deploy
-        run: pnpm run deploy
+        run: |
+          args=()
+          if [ -n "$TEST_MODE" ]; then
+            echo "TEST_MODE=$TEST_MODE (from the repository variable)"
+            args+=(--var "TEST_MODE:$TEST_MODE")
+          fi
+          if [ -n "$TURN_KEY_ID" ] && [ -n "$TURN_KEY_API_TOKEN" ]; then
+            echo "Uploading the TURN relay secrets"
+            node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ TURN_KEY_ID: process.env.TURN_KEY_ID, TURN_KEY_API_TOKEN: process.env.TURN_KEY_API_TOKEN }))' "$RUNNER_TEMP/worker-secrets.json"
+            args+=(--secrets-file "$RUNNER_TEMP/worker-secrets.json")
+          fi
+          pnpm exec wrangler deploy "${args[@]}"
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TEST_MODE: ${{ vars.TEST_MODE }}
+          TURN_KEY_ID: ${{ secrets.TURN_KEY_ID }}
+          TURN_KEY_API_TOKEN: ${{ secrets.TURN_KEY_API_TOKEN }}
