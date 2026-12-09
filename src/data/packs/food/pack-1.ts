@@ -1,0 +1,35 @@
+import { definePack } from '../define'
+
+// Each inner list is a group of foods close in meaning:
+// agents get one of them, the spy gets another from the same group.
+export default definePack('food-1', [
+  [['Phở', 'Pho'], ['Bún bò Huế', 'Hue beef noodle soup'], ['Hủ tiếu', 'Hu tieu noodles'], ['Mì Quảng', 'Mi Quang noodles'], ['Bún riêu', 'Crab noodle soup']],
+  [['Mì gói', 'Instant noodles'], ['Ramen', 'Ramen'], ['Mì Ý', 'Spaghetti'], ['Bún chả', 'Bun cha']],
+  [['Chả giò', 'Spring rolls'], ['Gỏi cuốn', 'Fresh spring rolls'], ['Bánh cuốn', 'Steamed rice rolls'], ['Nem chua', 'Fermented pork roll']],
+  [['Bánh xèo', 'Vietnamese pancake'], ['Bánh khọt', 'Mini pancakes'], ['Bánh crếp', 'Crepe']],
+  [['Cơm tấm', 'Broken rice'], ['Cơm chiên', 'Fried rice'], ['Cơm gà', 'Chicken rice'], ['Xôi', 'Sticky rice'], ['Cháo', 'Rice porridge']],
+  [['Pizza', 'Pizza'], ['Hamburger', 'Hamburger'], ['Taco', 'Taco'], ['Khoai tây chiên', 'French fries'], ['Gà rán', 'Fried chicken']],
+  [['Sushi', 'Sushi'], ['Kim chi', 'Kimchi'], ['Bánh gạo cay', 'Tteokbokki']],
+  [['Bánh mì', 'Banh mi'], ['Bánh sừng bò', 'Croissant']],
+  [['Há cảo', 'Dumplings'], ['Bánh bao', 'Steamed bun']],
+  [['Bánh kem', 'Birthday cake'], ['Bánh bông lan', 'Sponge cake'], ['Bánh donut', 'Donut'], ['Bánh quy', 'Cookie']],
+  [['Bánh chưng', 'Chung cake'], ['Bánh trung thu', 'Mooncake']],
+  [['Kem', 'Ice cream'], ['Chè', 'Sweet soup'], ['Bánh flan', 'Flan'], ['Sữa chua', 'Yogurt']],
+  [['Sô-cô-la', 'Chocolate'], ['Kẹo', 'Candy'], ['Bỏng ngô', 'Popcorn']],
+  [['Cà phê', 'Coffee'], ['Cà phê trứng', 'Egg coffee'], ['Ca cao nóng', 'Hot chocolate']],
+  [['Trà sữa', 'Bubble tea'], ['Trà đá', 'Iced tea'], ['Trà xanh', 'Green tea']],
+  [['Nước mía', 'Sugarcane juice'], ['Sinh tố', 'Smoothie'], ['Nước cam', 'Orange juice'], ['Nước dừa', 'Coconut water']],
+  [['Bia', 'Beer'], ['Rượu vang', 'Wine'], ['Cocktail', 'Cocktail'], ['Nước ngọt có ga', 'Soda']],
+  [['Sữa', 'Milk'], ['Phô mai', 'Cheese']],
+  [['Tôm hùm', 'Lobster'], ['Cua', 'Crab'], ['Mực nướng', 'Grilled squid'], ['Ốc', 'Snails']],
+  [['Cá kho tộ', 'Caramelized fish'], ['Chả cá', 'Cha ca fish']],
+  [['Bò bít tết', 'Steak'], ['Xúc xích', 'Sausage'], ['Vịt quay', 'Roast duck'], ['Heo quay', 'Roast pork'], ['Thịt kho trứng', 'Braised pork with eggs']],
+  [['Lẩu', 'Hot pot'], ['Canh chua', 'Sour soup']],
+  [['Rau muống xào tỏi', 'Garlic morning glory'], ['Sa lát', 'Salad']],
+  [['Trứng ốp la', 'Fried egg'], ['Trứng vịt lộn', 'Balut'], ['Đậu phụ', 'Tofu']],
+  [['Bánh tráng trộn', 'Rice paper salad'], ['Bánh tráng nướng', 'Grilled rice paper'], ['Bắp nướng', 'Grilled corn'], ['Khoai lang nướng', 'Roasted sweet potato']],
+  [['Sầu riêng', 'Durian'], ['Mít', 'Jackfruit'], ['Chôm chôm', 'Rambutan'], ['Măng cụt', 'Mangosteen'], ['Vải', 'Lychee']],
+  [['Dưa hấu', 'Watermelon'], ['Chuối', 'Banana'], ['Táo', 'Apple'], ['Cam', 'Orange'], ['Nho', 'Grapes']],
+  [['Dứa', 'Pineapple'], ['Thanh long', 'Dragon fruit'], ['Xoài', 'Mango']],
+  [['Dừa', 'Coconut'], ['Quả bơ', 'Avocado'], ['Dâu tây', 'Strawberry']],
+])

@@ -1,0 +1,35 @@
+import { definePack } from '../define'
+
+// Each inner list is a group of jobs close in meaning:
+// agents get one of them, the spy gets another from the same group.
+export default definePack('jobs-1', [
+  [['Lính cứu hỏa', 'Firefighter'], ['Nhân viên cứu hộ', 'Lifeguard']],
+  [['Đầu bếp', 'Chef'], ['Thợ làm bánh', 'Baker'], ['Nhân viên pha chế', 'Bartender'], ['Nhân viên pha cà phê', 'Barista']],
+  [['Phi công', 'Pilot'], ['Tiếp viên hàng không', 'Flight attendant'], ['Kiểm soát viên không lưu', 'Air traffic controller'], ['Phi hành gia', 'Astronaut']],
+  [['Bác sĩ', 'Doctor'], ['Y tá', 'Nurse'], ['Nha sĩ', 'Dentist'], ['Dược sĩ', 'Pharmacist'], ['Bác sĩ thú y', 'Veterinarian']],
+  [['Nông dân', 'Farmer'], ['Người làm vườn', 'Gardener'], ['Ngư dân', 'Fisherman'], ['Thợ săn', 'Hunter']],
+  [['Cảnh sát', 'Police officer'], ['Thám tử', 'Detective'], ['Vệ sĩ', 'Bodyguard'], ['Bảo vệ', 'Security guard'], ['Bộ đội', 'Soldier']],
+  [['Giáo viên', 'Teacher'], ['Giáo sư', 'Professor'], ['Bảo mẫu', 'Nanny'], ['Thủ thư', 'Librarian']],
+  [['Thợ làm tóc', 'Hairdresser'], ['Thợ trang điểm', 'Makeup artist'], ['Thợ xăm', 'Tattoo artist']],
+  [['Lập trình viên', 'Programmer'], ['Kỹ sư', 'Engineer'], ['Kiến trúc sư', 'Architect']],
+  [['Nhiếp ảnh gia', 'Photographer'], ['Họa sĩ', 'Painter'], ['Nhà thiết kế thời trang', 'Fashion designer']],
+  [['Ca sĩ', 'Singer'], ['Nhạc sĩ', 'Composer'], ['Vũ công', 'Dancer']],
+  [['Tài xế taxi', 'Taxi driver'], ['Tài xế xe ôm', 'Motorbike taxi driver'], ['Tài xế xe tải', 'Truck driver'], ['Lái tàu', 'Train driver'], ['Shipper', 'Delivery driver']],
+  [['Luật sư', 'Lawyer'], ['Thẩm phán', 'Judge']],
+  [['Thợ điện', 'Electrician'], ['Thợ sửa ống nước', 'Plumber'], ['Thợ mộc', 'Carpenter'], ['Thợ xây', 'Builder'], ['Thợ sửa xe', 'Mechanic'], ['Thợ mỏ', 'Miner']],
+  [['Thợ may', 'Tailor'], ['Thợ kim hoàn', 'Jeweler']],
+  [['Diễn viên', 'Actor'], ['Đạo diễn', 'Film director'], ['Người mẫu', 'Model']],
+  [['Nhà báo', 'Journalist'], ['Biên tập viên', 'Editor'], ['Nhà văn', 'Writer']],
+  [['Ảo thuật gia', 'Magician'], ['Chú hề', 'Clown'], ['MC', 'TV host']],
+  [['YouTuber', 'YouTuber'], ['Streamer', 'Streamer'], ['Game thủ chuyên nghiệp', 'Pro gamer']],
+  [['Cầu thủ bóng đá', 'Football player'], ['Huấn luyện viên', 'Coach'], ['Trọng tài', 'Referee'], ['Võ sĩ quyền anh', 'Boxer'], ['Vận động viên bơi lội', 'Swimmer']],
+  [['Thủy thủ', 'Sailor'], ['Thuyền trưởng', 'Ship captain'], ['Thợ lặn', 'Diver']],
+  [['Chính trị gia', 'Politician'], ['Nhà ngoại giao', 'Diplomat']],
+  [['Nhà khoa học', 'Scientist'], ['Nhà khảo cổ học', 'Archaeologist'], ['Nhà thiên văn học', 'Astronomer'], ['Nhà tâm lý học', 'Psychologist']],
+  [['Kế toán', 'Accountant'], ['Nhân viên ngân hàng', 'Bank teller'], ['Thư ký', 'Secretary'], ['Lễ tân', 'Receptionist'], ['Thu ngân', 'Cashier']],
+  [['Nhân viên bán hàng', 'Salesperson'], ['Môi giới bất động sản', 'Real estate agent'], ['Doanh nhân', 'Businessperson'], ['Giám đốc', 'CEO'], ['Người bán hàng rong', 'Street vendor']],
+  [['Phục vụ bàn', 'Waiter'], ['Lao công', 'Janitor'], ['Người đưa thư', 'Mail carrier']],
+  [['Người chăm thú', 'Zookeeper'], ['Người huấn luyện thú', 'Animal trainer']],
+  [['Nhà sư', 'Monk'], ['Linh mục', 'Priest']],
+  [['Hướng dẫn viên du lịch', 'Tour guide'], ['Phiên dịch viên', 'Interpreter']],
+])
