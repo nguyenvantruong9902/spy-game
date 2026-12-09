@@ -194,6 +194,8 @@ export function applyMessage(game: OnlineGame, msg: ClientMsg, ctx: Context): Ou
       return hostOnly(() => (game.phase === 'reveal' ? ok({ ...game, phase: 'discuss' }) : fail('not-allowed')))
     case 'spoke': {
       if (game.phase !== 'discuss' || !alive(game).some((p) => p.id === msg.id)) return fail('not-allowed')
+      // Voted-out players watch; only the host may still mark speakers for them.
+      if (!inRoundAlive && !isHost) return fail('not-allowed')
       const spoken = game.spoken.includes(msg.id)
         ? game.spoken.filter((id) => id !== msg.id)
         : [...game.spoken, msg.id]
@@ -233,10 +235,6 @@ export function applyMessage(game: OnlineGame, msg: ClientMsg, ctx: Context): Ou
       const allIn = alive(game).every((p) => votes[p.id] !== undefined)
       return ok(allIn ? count(next) : next)
     }
-    case 'closeVote':
-      return hostOnly(() =>
-        game.phase === 'vote' && Object.keys(game.votes).length > 0 ? ok(count(game)) : fail('not-allowed'),
-      )
     case 'continue':
       return hostOnly(() => {
         if (game.phase !== 'out' || !round) return fail('not-allowed')
@@ -372,7 +370,6 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
     case 'shuffle':
     case 'toVote':
     case 'backToDiscuss':
-    case 'closeVote':
     case 'continue':
     case 'toLobby':
     case 'claimHost':

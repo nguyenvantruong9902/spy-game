@@ -147,9 +147,10 @@ const vi = {
   votedCount: (n: number, total: number) => `${n}/${total} người đã bỏ phiếu`,
   voteSecret: 'Phiếu được giữ bí mật cho tới khi mọi người bỏ xong.',
   undoVote: 'Bỏ chọn',
-  countNow: 'Đếm phiếu ngay',
   youAreOut: 'Bạn đã bị loại. Xem mọi người chơi tiếp nhé!',
   waitHost: 'Chờ chủ phòng…',
+  outYou: '😢 Bạn bị loại rồi!',
+  outLocked: 'Bạn đã bị loại · chờ ván sau nhé',
   backToLobby: 'Về phòng chờ',
   playAgainWait: 'Chờ chủ phòng bắt đầu ván tiếp theo…',
 
@@ -298,9 +299,10 @@ const en: Strings = {
   votedCount: (n, total) => `${n}/${total} have voted`,
   voteSecret: 'Votes stay secret until everyone has voted.',
   undoVote: 'Undo',
-  countNow: 'Count votes now',
   youAreOut: "You're out. Watch the rest!",
   waitHost: 'Waiting for the host…',
+  outYou: "😢 You're out!",
+  outLocked: "You're out · wait for the next round",
   backToLobby: 'Back to lobby',
   playAgainWait: 'Waiting for the host to start the next round…',
 

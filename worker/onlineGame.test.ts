@@ -207,12 +207,30 @@ describe('voting', () => {
     expect(result.spyIds).toEqual([spy])
   })
 
-  it('lets the host count early when someone is away', () => {
+  it('removes nobody until every player still in has voted (no early count)', () => {
     const { g: start, spy, agents } = atVote()
-    let g = send(start, agents[0], { type: 'vote', target: spy }).game
-    g = send(g, agents[1], { type: 'vote', target: spy }).game
-    g = send(g, 'player-1', { type: 'closeVote' }).game
+    let g = start
+    for (const id of agents) g = send(g, id, { type: 'vote', target: spy }).game
+    // Everyone but the spy has voted: still voting, nobody out.
+    expect(g.phase).toBe('vote')
+    expect(g.round!.eliminations).toEqual([])
+    expect(parseClientMsg({ type: 'closeVote' })).toBeNull()
+    g = send(g, spy, { type: 'vote', target: agents[0] }).game
     expect(g.phase).toBe('results')
+  })
+
+  it('locks a voted-out player out of the discussion (the host can still mark speakers)', () => {
+    let { g } = atVote()
+    const { spy, agents } = atVote()
+    const out = agents.find((id) => id !== 'player-1')!
+    for (const id of ids(5).filter((id) => id !== out)) g = send(g, id, { type: 'vote', target: out }).game
+    g = send(g, out, { type: 'vote', target: spy }).game
+    expect(g.phase).toBe('out')
+    g = send(g, 'player-1', { type: 'continue' }).game
+    const someone = ids(5).find((id) => id !== out)!
+    expect(error(g, out, { type: 'spoke', id: someone })).toBe('not-allowed')
+    expect(error(g, out, { type: 'vote', target: someone })).toBe('not-allowed')
+    expect(send(g, 'player-1', { type: 'spoke', id: someone }).game.spoken).toEqual([someone])
   })
 
   it('continues with a fresh discussion after someone is out', () => {

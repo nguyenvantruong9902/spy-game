@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { PlayerNames } from '../components/playerNames'
 import type { Lang } from '../game/types'
 import { STRINGS } from '../i18n/strings'
-import { DiscussScreen, LobbyScreen, OutScreen, ResultsScreen, RevealScreen, VoteScreen } from './screens'
+import { DiscussScreen, LobbyScreen, OutPopup, ResultsScreen, RevealScreen, VoteScreen } from './screens'
 import { saveSession, type Session } from './session'
 import { useRoom, type FatalError } from './useRoom'
 
@@ -89,17 +89,19 @@ export function OnlineGame({ session, lang, onExit }: Props) {
   const inRound = phase !== 'lobby' && phase !== 'results'
   const host = view.players.find((p) => p.id === view.hostId)
   const hostAway = !host || !host.online
+  const locked = phase === 'out'
 
   let screen
   if (phase === 'lobby') screen = <LobbyScreen {...props} />
   else if (phase === 'reveal') screen = <RevealScreen {...props} />
   else if (phase === 'discuss') screen = <DiscussScreen {...props} />
-  else if (phase === 'vote') screen = <VoteScreen {...props} />
-  else if (phase === 'out') screen = <OutScreen {...props} />
+  // Someone was voted out: the vote stays behind a popup until the host continues.
+  else if (phase === 'vote' || phase === 'out') screen = <VoteScreen {...props} />
   else screen = <ResultsScreen {...props} />
 
   return (
     <PlayerNames.Provider value={names}>
+      <div className="lockable" inert={locked}>
       <nav className="topbar">
         {inRound ? (
           <ol className="steps">
@@ -119,12 +121,14 @@ export function OnlineGame({ session, lang, onExit }: Props) {
         </button>
       </nav>
       {connection !== 'open' && <p className="conn-banner">{t.reconnecting}</p>}
-      {hostAway && view.hostId !== view.you && (
+      {hostAway && view.hostId !== view.you && !locked && (
         <button className="claim-host" onClick={() => send({ type: 'claimHost' })}>
           {t.claimHost}
         </button>
       )}
       {screen}
+      </div>
+      {locked && <OutPopup {...props} hostAway={hostAway && view.hostId !== view.you} />}
     </PlayerNames.Provider>
   )
 }

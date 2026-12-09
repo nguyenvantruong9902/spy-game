@@ -242,7 +242,7 @@ function format(ms: number): string {
 
 export function DiscussScreen(props: ScreenProps) {
   const { view, t, send, offset } = props
-  const { isHost, round, alive, name } = useRoomInfo(view)
+  const { isHost, round, alive, name, playing } = useRoomInfo(view)
   const timer = round?.timer
   const running = !!timer && timer.endsAt !== null
   const now = useNow(running)
@@ -271,6 +271,7 @@ export function DiscussScreen(props: ScreenProps) {
         </section>
       )}
 
+      <OutNote {...props} />
       <PeekWord {...props} />
 
       <section className="card">
@@ -292,6 +293,7 @@ export function DiscussScreen(props: ScreenProps) {
                 <button
                   className={`speaker ${done ? 'done' : ''} ${current ? 'now' : ''}`}
                   onClick={() => send({ type: 'spoke', id: p.id })}
+                  disabled={!playing && !isHost}
                   aria-pressed={done}
                 >
                   <span className="speaker-num">{done ? '✓' : i + 1}</span>
@@ -347,6 +349,7 @@ export function VoteScreen(props: ScreenProps) {
 
   return (
     <div className="screen">
+      <OutNote {...props} />
       <header className="title compact">
         <h1>{t.whoIsSpy}</h1>
         {round.tie ? (
@@ -396,18 +399,9 @@ export function VoteScreen(props: ScreenProps) {
       <div className="actions">
         <PeekWord {...props} />
         {isHost && (
-          <>
-            <button
-              className="primary big danger"
-              disabled={round.voted.length === 0}
-              onClick={() => send({ type: 'closeVote' })}
-            >
-              {t.countNow}
-            </button>
-            <button className="link" onClick={() => send({ type: 'backToDiscuss' })}>
-              {t.backToDiscuss}
-            </button>
-          </>
+          <button className="link" onClick={() => send({ type: 'backToDiscuss' })}>
+            {t.backToDiscuss}
+          </button>
         )}
       </div>
     </div>
@@ -416,45 +410,62 @@ export function VoteScreen(props: ScreenProps) {
 
 // ---------------------------------------------------------------- voted out
 
-export function OutScreen({ view, t, send }: ScreenProps) {
+/**
+ * Shown to everyone the moment a player is voted out. It can't be closed: the screen
+ * behind it is locked until the host continues.
+ */
+export function OutPopup({ view, t, send, hostAway }: ScreenProps & { hostAway: boolean }) {
   const { me, isHost, round, alive, name } = useRoomInfo(view)
   const last = round?.eliminations.at(-1)
   if (!round || !last) return null
   const who = name(last.id)
 
   return (
-    <div className="screen">
-      <header className={`banner ${last.spy ? 'spy' : 'agent'}`}>
-        <Avatar name={who} size="lg" />
-        <h1>{t.isOut(who)}</h1>
-        <p className="muted">{t.votesShort(last.votes)}</p>
-        <p className="role-line">{last.spy ? t.wasSpy(who) : t.wasAgent(who)}</p>
-      </header>
+    <div className="modal-backdrop">
+      <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="out-title">
+        <header className={`banner ${last.spy ? 'spy' : 'agent'}`}>
+          <Avatar name={who} size="lg" />
+          <h1 id="out-title">{t.isOut(who)}</h1>
+          <p className="muted">{t.votesShort(last.votes)}</p>
+          <p className="role-line">{last.spy ? t.wasSpy(who) : t.wasAgent(who)}</p>
+        </header>
 
-      <section className="card">
-        <p className="center">{t.playersLeft(alive.length, round.spiesLeft)}</p>
-        <ul className="chips">
-          {alive.map((p) => (
-            <li key={p.id}>
-              <Avatar name={p.name} size="sm" />
-              {p.name}
-            </li>
-          ))}
-        </ul>
-        {last.id === me.id && <p className="hint center">{t.youAreOut}</p>}
-      </section>
+        {last.id === me.id && <p className="out-you">{t.outYou}</p>}
 
-      <div className="actions">
-        {isHost ? (
-          <button className="primary big" onClick={() => send({ type: 'continue' })}>
-            {t.keepPlaying}
-          </button>
-        ) : (
-          <p className="waiting">{t.waitHost}</p>
-        )}
+        <section className="card">
+          <p className="center">{t.playersLeft(alive.length, round.spiesLeft)}</p>
+          <ul className="chips">
+            {alive.map((p) => (
+              <li key={p.id}>
+                <Avatar name={p.name} size="sm" />
+                {p.name}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <div className="modal-actions">
+          {isHost ? (
+            <button className="primary big" autoFocus onClick={() => send({ type: 'continue' })}>
+              {t.keepPlaying}
+            </button>
+          ) : hostAway ? (
+            <button className="claim-host" onClick={() => send({ type: 'claimHost' })}>
+              {t.claimHost}
+            </button>
+          ) : (
+            <p className="waiting">⏳ {t.waitHost}</p>
+          )}
+        </div>
       </div>
     </div>
   )
+}
+
+/** Players voted out stay locked until the round ends. */
+function OutNote({ view, t }: ScreenProps) {
+  const { me } = useRoomInfo(view)
+  return me.inRound && me.out ? <p className="out-note">😢 {t.outLocked}</p> : null
 }
 
 // ---------------------------------------------------------------- results

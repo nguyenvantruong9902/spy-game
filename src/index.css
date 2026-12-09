@@ -988,3 +988,76 @@ button.peek {
 .spin {
   animation: wiggle 1s ease-in-out infinite;
 }
+
+/* ---------- voted-out popup (locks the screen until the host continues) ---------- */
+.lockable[inert] {
+  filter: blur(2px);
+  pointer-events: none;
+  user-select: none;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  background: rgba(75, 58, 94, 0.38);
+  animation: fade-in 0.2s ease-out;
+}
+.modal {
+  width: min(100%, 440px);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem;
+  border-radius: 30px;
+  background: var(--bg);
+  box-shadow: 0 8px 0 #e9c3d6, 0 20px 50px rgba(75, 58, 94, 0.3);
+  animation: modal-in 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.modal .card {
+  margin: 0;
+}
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.modal-actions .claim-host {
+  margin: 0;
+}
+.out-you {
+  text-align: center;
+  font-size: 1.3rem;
+  font-weight: 900;
+  color: var(--danger-dark);
+  background: #ffeee8;
+  border: 2px solid #ffc7b6;
+  border-radius: 18px;
+  padding: 0.6rem;
+  animation: wiggle 0.6s ease-in-out 0.3s;
+}
+.out-note {
+  text-align: center;
+  font-weight: 800;
+  color: var(--danger-dark);
+  background: #ffeee8;
+  border: 2px dashed #ffc7b6;
+  border-radius: 18px;
+  padding: 0.55rem 0.8rem;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85) translateY(20px);
+  }
+}

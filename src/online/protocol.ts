@@ -21,8 +21,7 @@ export type ClientMsg =
   | { type: 'timer'; run: boolean } // host
   | { type: 'toVote' } // host
   | { type: 'backToDiscuss' } // host
-  | { type: 'vote'; target: string | null } // my vote (null takes it back)
-  | { type: 'closeVote' } // host: count the votes cast so far
+  | { type: 'vote'; target: string | null } // my vote (null takes it back); counted once everyone still in has voted
   | { type: 'continue' } // host: after someone is voted out
   | { type: 'toLobby' } // host
   | { type: 'claimHost' } // anyone, when the host is offline
