@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "preview": "vite preview",
-    "deploy": "pnpm build && wrangler deploy",
+    "deploy": "tsc -b && vite build && wrangler deploy",
     "cf:login": "wrangler login",
     "db:create": "wrangler d1 create spy-game"
   },

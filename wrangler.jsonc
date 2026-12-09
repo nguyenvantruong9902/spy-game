@@ -14,7 +14,7 @@
       "database_name": "spy-game",
       // Replace with the id printed by `pnpm db:create` before the first `pnpm run deploy`.
       // (`pnpm dev` uses a local copy and works without it.)
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "317717ef-8dbc-41a4-a08f-11b1e4641353"
     }
   ],
   "observability": { "enabled": true }
