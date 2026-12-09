@@ -44,17 +44,19 @@ In `pnpm dev` the database is a local copy in `.wrangler/`. Delete that folder t
 
 ## Deploy (Cloudflare, free plan)
 
-Once:
+Live at **https://game.babyberry.workers.dev**: the Worker `game` with the D1 database `spy-game`, both set in `wrangler.jsonc`.
+
+**Automatic:** every push to `main` runs `.github/workflows/deploy.yml`, which tests, lints and deploys.
+It needs two repository secrets (GitHub → Settings → Secrets and variables → Actions):
+
+- `CLOUDFLARE_API_TOKEN`: Cloudflare dashboard → My Profile → API Tokens → Create Token → template
+  "Edit Cloudflare Workers", then add the permission *Account → D1 → Edit*.
+- `CLOUDFLARE_ACCOUNT_ID`: shown on the Workers & Pages overview page.
+
+**By hand** (after `pnpm cf:login` once):
 
 ```bash
-pnpm cf:login       # opens the browser to sign in to Cloudflare
-pnpm db:create      # creates the "spy-game" D1 database and prints its database_id
-```
-
-Paste the printed `database_id` into `wrangler.jsonc` (replacing the zeros). Then, each time you publish:
-
-```bash
-pnpm run deploy     # builds and uploads; prints the https://spy-game.<you>.workers.dev URL
+pnpm run deploy
 ```
 
 The table is created automatically on first use.
