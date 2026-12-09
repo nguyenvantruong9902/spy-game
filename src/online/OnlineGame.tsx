@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
 import { PlayerNames } from '../components/playerNames'
 import { Speaking } from '../components/speaking'
+import { useElapsed } from '../components/useElapsed'
+import { VoteReveal } from '../components/VoteReveal'
+import { revealDuration } from '../game/reveal'
 import type { Lang } from '../game/types'
 import { STRINGS } from '../i18n/strings'
 import { DiscussScreen, LobbyScreen, OfflinePlayers, OutPopup, ResultsScreen, RevealScreen, VoteScreen } from './screens'
@@ -22,6 +25,10 @@ export function OnlineGame({ session, lang, onExit }: Props) {
   const { view, connection, fatal, offset, send, subscribe } = useRoom(session)
   const names = useMemo(() => view?.players.map((p) => p.name) ?? [], [view?.players])
   const { chat, ui } = useVoice(view, connection, send, subscribe)
+  // The last vote count plays as a show on every phone, from the same server moment.
+  const reveal = view?.round?.reveal ?? null
+  const revealStart = reveal ? Math.round((reveal.at - offset) / 100) * 100 : null
+  const elapsed = useElapsed(revealStart, reveal ? revealDuration(reveal) : 0)
   const speaking = useMemo(
     () => new Set(ui.speaking.map((id) => view?.players.find((p) => p.id === id)?.name ?? '')),
     [ui.speaking, view?.players],
@@ -98,7 +105,8 @@ export function OnlineGame({ session, lang, onExit }: Props) {
   const inRound = phase !== 'lobby' && phase !== 'results'
   const host = view.players.find((p) => p.id === view.hostId)
   const hostAway = !host || !host.online
-  const locked = phase === 'out'
+  const showing = reveal !== null && elapsed !== null
+  const locked = phase === 'out' || showing
 
   let screen
   if (phase === 'lobby') screen = <LobbyScreen {...props} />
@@ -141,7 +149,18 @@ export function OnlineGame({ session, lang, onExit }: Props) {
       {(phase === 'reveal' || phase === 'discuss' || phase === 'vote') && <OfflinePlayers {...props} />}
       {screen}
       </div>
-      {locked && <OutPopup {...props} hostAway={hostAway && view.hostId !== view.you} />}
+      {showing ? (
+        <VoteReveal
+          show={reveal}
+          elapsed={elapsed}
+          name={(id) => view.players.find((p) => p.id === id)?.name ?? '?'}
+          outIsSpy={view.round?.eliminations.find((e) => e.id === reveal.outId)?.spy ?? false}
+          you={view.you}
+          t={t}
+        />
+      ) : (
+        locked && <OutPopup {...props} hostAway={hostAway && view.hostId !== view.you} />
+      )}
       </Speaking.Provider>
     </PlayerNames.Provider>
   )

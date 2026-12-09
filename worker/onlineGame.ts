@@ -17,6 +17,7 @@ import {
   MIN_PLAYERS,
   pauseTimer,
   reshuffleOrder,
+  shuffle,
   spiesLeft,
   startRound,
   startTimer,
@@ -24,7 +25,8 @@ import {
   UNLIMITED_MINUTES,
   wordKey,
 } from '../src/game/engine'
-import type { Player, Rng, Round } from '../src/game/types'
+import type { Ballot, Player, Rng, Round } from '../src/game/types'
+import type { RevealShow } from '../src/game/reveal'
 import { BOT_PREFIX, isBot, MAX_NAME_LENGTH, type ClientMsg, type ErrorCode, type OnlinePhase, type View } from '../src/online/protocol'
 
 export interface OnlineGame {
@@ -41,6 +43,14 @@ export interface OnlineGame {
   /** Vote: voter id → player they vote out. */
   votes: Record<string, string>
   tie: string[] | null
+  /** The last count, replayed on every phone as the reveal show (from `at`, server time). */
+  reveal: Reveal | null
+  /** Every counted vote this round (who voted for whom), shown at the end. */
+  ballots: Ballot[][]
+}
+
+export interface Reveal extends RevealShow {
+  at: number
 }
 
 export function newGame(code: string): OnlineGame {
@@ -55,6 +65,8 @@ export function newGame(code: string): OnlineGame {
     spoken: [],
     votes: {},
     tie: null,
+    reveal: null,
+    ballots: [],
   }
 }
 
@@ -109,18 +121,28 @@ function deal(game: OnlineGame, ctx: Context): Outcome {
   return {
     ok: true,
     used,
-    game: { ...game, phase: 'reveal', round, seen: [], spoken: [], votes: {}, tie: null },
+    game: { ...game, phase: 'reveal', round, seen: [], spoken: [], votes: {}, tie: null, reveal: null, ballots: [] },
   }
 }
 
 /** Count the votes: one clear leader is out; a tie means everyone votes again. */
-function count(game: OnlineGame): OnlineGame {
+function count(game: OnlineGame, ctx: Context): OnlineGame {
   const round = game.round!
   const tally: Record<string, number> = {}
   for (const target of Object.values(game.votes)) tally[target] = (tally[target] ?? 0) + 1
   const leaders = topVoted(tally)
-  if (leaders.length !== 1) return { ...game, votes: {}, tie: leaders }
-  return afterElimination(game, eliminate(roundPlayers(game), round, leaders[0], tally[leaders[0]]))
+  const cast: Ballot[] = Object.entries(game.votes).map(([voter, target]) => ({ voter, target }))
+  // Phones replay this count as a show; its ballots name only who was voted against.
+  const show = (outId: string | null, tie: string[] | null): Reveal => ({
+    at: ctx.now,
+    ballots: shuffle(cast, ctx.rng).map((b) => b.target),
+    outId,
+    tie,
+  })
+  const counted = { ...game, ballots: [...game.ballots, cast] }
+  if (leaders.length !== 1) return { ...counted, votes: {}, tie: leaders, reveal: show(null, leaders) }
+  const next = eliminate(roundPlayers(game), round, leaders[0], tally[leaders[0]])
+  return afterElimination({ ...counted, reveal: show(leaders[0], null) }, next)
 }
 
 /** Someone just left the round: show who (phase 'out'), or end it if that decided the winner. */
@@ -195,7 +217,7 @@ export function applyMessage(game: OnlineGame, msg: ClientMsg, ctx: Context): Ou
         const next = eliminate(roundPlayers(game), round, target.id, 0)
         const eliminations = next.eliminations.map((e) => (e.id === target.id ? { ...e, left: true } : e))
         const spoken = game.spoken.filter((id) => id !== target.id)
-        return ok(afterElimination({ ...game, spoken }, { ...next, eliminations }))
+        return ok(afterElimination({ ...game, spoken, reveal: null }, { ...next, eliminations }))
       })
     case 'start':
       return hostOnly(() =>
@@ -232,11 +254,13 @@ export function applyMessage(game: OnlineGame, msg: ClientMsg, ctx: Context): Ou
     case 'toVote':
       return hostOnly(() =>
         game.phase === 'discuss' && round
-          ? ok({ ...game, phase: 'vote', round: pauseTimer(round, ctx.now), votes: {}, tie: null })
+          ? ok({ ...game, phase: 'vote', round: pauseTimer(round, ctx.now), votes: {}, tie: null, reveal: null })
           : fail('not-allowed'),
       )
     case 'backToDiscuss':
-      return hostOnly(() => (game.phase === 'vote' ? ok({ ...game, phase: 'discuss', votes: {} }) : fail('not-allowed')))
+      return hostOnly(() =>
+        game.phase === 'vote' ? ok({ ...game, phase: 'discuss', votes: {}, tie: null, reveal: null }) : fail('not-allowed'),
+      )
     case 'vote': {
       if (game.phase !== 'vote' || !inRoundAlive) return fail('not-allowed')
       const votes = { ...game.votes }
@@ -250,17 +274,19 @@ export function applyMessage(game: OnlineGame, msg: ClientMsg, ctx: Context): Ou
       const next = { ...game, votes }
       // Counted as soon as every player still in has voted.
       const allIn = alive(game).every((p) => votes[p.id] !== undefined)
-      return ok(allIn ? count(next) : next)
+      return ok(allIn ? count(next, ctx) : next)
     }
     case 'continue':
       return hostOnly(() => {
         if (game.phase !== 'out' || !round) return fail('not-allowed')
         // Each discussion after a vote gets the full time again.
         const fresh = { ...round, endsAt: null, remainingMs: game.settings.minutes * 60_000 }
-        return ok({ ...game, phase: 'discuss', round: fresh, spoken: [] })
+        return ok({ ...game, phase: 'discuss', round: fresh, spoken: [], reveal: null })
       })
     case 'toLobby':
-      return hostOnly(() => ok({ ...game, phase: 'lobby', round: null, seen: [], spoken: [], votes: {}, tie: null }))
+      return hostOnly(() =>
+        ok({ ...game, phase: 'lobby', round: null, seen: [], spoken: [], votes: {}, tie: null, reveal: null, ballots: [] }),
+      )
     case 'claimHost':
       if (game.hostId && ctx.online.has(game.hostId)) return fail('not-allowed')
       return ok({ ...game, hostId: from })
@@ -347,6 +373,9 @@ export function viewFor(
       voted: Object.keys(game.votes),
       myVote: game.votes[you] ?? null,
       tie: game.tie,
+      reveal: game.reveal,
+      // Who voted for whom stays secret until the round is over.
+      ballots: over ? game.ballots : null,
       eliminations: round.eliminations.map((e) => ({ ...e, spy: isSpy(round, e.id) })),
       spiesLeft: spiesLeft(roundPlayers(game), round),
       result: over

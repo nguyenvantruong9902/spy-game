@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS: Settings = {
   spyCount: 1,
   minutes: 0, // UNLIMITED_MINUTES: no time limit by default
   roomCode: '', // assigned on first load (see useGame)
+  voteMode: 'secret',
 }
 
 /** `settings.minutes` value meaning "no time limit". */

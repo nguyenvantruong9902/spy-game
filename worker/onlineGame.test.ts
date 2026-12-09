@@ -393,3 +393,36 @@ describe('voice chat', () => {
     expect(canTalk(viewFor(g, out, new Set()), out)).toBe(true)
   })
 })
+
+describe('vote reveal', () => {
+  it('sends a show for each count: anonymous ballots now, who voted for whom only at the end', () => {
+    let { g } = (() => {
+      const start = send(discussing(5), 'player-1', { type: 'toVote' }).game
+      return { g: start }
+    })()
+    const spy = g.round!.spyIds[0]
+    const agents = ids(5).filter((id) => id !== spy)
+    for (const id of agents) g = send(g, id, { type: 'vote', target: spy }).game
+    g = send(g, spy, { type: 'vote', target: agents[0] }).game
+    expect(g.phase).toBe('results')
+    const view = viewFor(g, agents[1], new Set()).round!
+    expect(view.reveal).toMatchObject({ at: 1_000, outId: spy, tie: null })
+    expect([...view.reveal!.ballots].sort()).toEqual([...agents.map(() => spy), agents[0]].sort())
+    expect(JSON.stringify(view.reveal)).not.toContain('voter')
+    expect(view.ballots![0]).toContainEqual({ voter: spy, target: agents[0] })
+  })
+
+  it('shows a tie as a face-off and keeps ballots secret mid-round', () => {
+    let g = send(discussing(4), 'player-1', { type: 'toVote' }).game
+    const [a, b, c, d] = ids(4)
+    g = send(g, a, { type: 'vote', target: b }).game
+    g = send(g, b, { type: 'vote', target: a }).game
+    g = send(g, c, { type: 'vote', target: b }).game
+    g = send(g, d, { type: 'vote', target: a }).game
+    const view = viewFor(g, c, new Set()).round!
+    expect(view.reveal).toMatchObject({ outId: null })
+    expect([...view.reveal!.tie!].sort()).toEqual([a, b].sort())
+    expect(view.ballots).toBeNull()
+    expect(g.ballots).toHaveLength(1)
+  })
+})

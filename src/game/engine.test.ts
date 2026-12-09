@@ -21,7 +21,7 @@ import {
   UNLIMITED_MINUTES,
   wordKey,
 } from './engine'
-import { initialState, reducer } from './reducer'
+import { initialState, nextVoter, reducer } from './reducer'
 import type { GameState, Player } from './types'
 
 /** Deterministic PRNG (mulberry32) for repeatable tests. */
@@ -472,5 +472,105 @@ describe('defaults', () => {
   it('has no time limit by default', () => {
     expect(DEFAULT_SETTINGS.minutes).toBe(UNLIMITED_MINUTES)
     expect(startRound(makePlayers(3), DEFAULT_SETTINGS, PACKS, seeded(1)).untimed).toBe(true)
+  })
+})
+
+describe('secret vote (one phone, passed round)', () => {
+  /** A 5-player round in the vote phase. */
+  function atVote(seed: number): GameState {
+    let s = makePlayers(5).reduce<GameState>(
+      (acc, p) => reducer(acc, { type: 'addPlayer', name: p.name, id: p.id }),
+      initialState,
+    )
+    s = reducer(s, { type: 'startRound', rng: seeded(seed) })
+    for (let i = 0; i < 5; i++) s = reducer(s, { type: 'nextReveal' })
+    return reducer(s, { type: 'goToVote', now: 0 })
+  }
+  /** Each player still in votes in turn, for pick(voter). */
+  function everyoneVotes(s: GameState, pick: (voter: string) => string, now = 1000): GameState {
+    for (let voter = nextVoter(s.players, s.round!); voter; voter = s.phase === 'vote' ? nextVoter(s.players, s.round!) : null) {
+      const next = reducer(s, { type: 'castVote', voter: voter.id, target: pick(voter.id), now })
+      expect(next).not.toBe(s)
+      s = next
+      if (s.round!.reveal?.at === now) break // counted
+    }
+    return s
+  }
+
+  it('is the default vote mode', () => {
+    expect(initialState.settings.voteMode).toBe('secret')
+  })
+
+  it('takes votes in speaking order, and only for someone else still in', () => {
+    const s = atVote(21)
+    const [first, second] = s.round!.speakOrder
+    expect(nextVoter(s.players, s.round!)!.id).toBe(first)
+    expect(reducer(s, { type: 'castVote', voter: second, target: first, now: 1 })).toBe(s) // not their turn
+    expect(reducer(s, { type: 'castVote', voter: first, target: first, now: 1 })).toBe(s) // self
+    expect(reducer(s, { type: 'castVote', voter: first, target: 'ghost', now: 1 })).toBe(s)
+    const next = reducer(s, { type: 'castVote', voter: first, target: second, now: 1 })
+    expect(next.round!.votes).toEqual({ [first]: second })
+    expect(next.phase).toBe('vote')
+    expect(nextVoter(next.players, next.round!)!.id).toBe(second)
+    // Starting over clears the votes so far.
+    const again = reducer(next, { type: 'restartVotes' })
+    expect(again.round!.votes).toEqual({})
+    expect(nextVoter(again.players, again.round!)!.id).toBe(first)
+  })
+
+  it('counts once everyone has voted, keeps the ballots and plays the show', () => {
+    const s = atVote(22)
+    const spy = s.round!.spyIds[0]
+    const scapegoat = s.round!.speakOrder.find((id) => id !== spy)!
+    // Everyone votes for the spy; the spy votes for an agent.
+    const done = everyoneVotes(s, (voter) => (voter === spy ? scapegoat : spy), 5000)
+    expect(done.phase).toBe('results')
+    expect(done.round!.winner).toBe('agents')
+    expect(done.round!.eliminations).toEqual([{ id: spy, votes: 4, tally: { [spy]: 4, [scapegoat]: 1 }, at: 5000 }])
+    expect(done.round!.ballots).toHaveLength(1)
+    expect(done.round!.ballots![0]).toContainEqual({ voter: spy, target: scapegoat })
+    expect(done.round!.votes).toEqual({})
+    const reveal = done.round!.reveal!
+    expect(reveal).toMatchObject({ outId: spy, tie: null, at: 5000 })
+    expect([...reveal.ballots].sort()).toEqual([spy, spy, spy, spy, scapegoat].sort())
+  })
+
+  it('on a tie, everyone votes again and both counts are kept', () => {
+    const s = atVote(23)
+    const order = s.round!.speakOrder
+    const [a, b] = order
+    // 2 for a, 2 for b, 1 for someone else → tie.
+    const picks: Record<string, string> = { [order[0]]: b, [order[1]]: a, [order[2]]: a, [order[3]]: b, [order[4]]: order[2] }
+    const tied = everyoneVotes(s, (v) => picks[v], 2000)
+    expect(tied.phase).toBe('vote')
+    expect(tied.round!.eliminations).toEqual([])
+    expect(tied.round!.reveal).toMatchObject({ outId: null, at: 2000 })
+    expect([...tied.round!.reveal!.tie!].sort()).toEqual([a, b].sort())
+    expect(tied.round!.votes).toEqual({})
+    expect(nextVoter(tied.players, tied.round!)!.id).toBe(order[0])
+
+    const done = everyoneVotes(tied, (v) => (v === a ? b : a), 3000)
+    expect(done.phase).not.toBe('vote')
+    expect(done.round!.eliminations.map((e) => e.id)).toEqual([a])
+    expect(done.round!.ballots).toHaveLength(2)
+  })
+
+  it('voted-out players no longer vote; going back to discuss drops the votes', () => {
+    let s = atVote(24)
+    const spy = s.round!.spyIds[0]
+    const agent = s.round!.speakOrder.find((id) => id !== spy)!
+    s = everyoneVotes(s, (v) => (v === agent ? spy : agent))
+    expect(s.phase).toBe('out')
+    s = reducer(s, { type: 'continueRound' })
+    expect(s.round!.reveal).toBeNull()
+    s = reducer(s, { type: 'goToVote', now: 0 })
+    const first = nextVoter(s.players, s.round!)!
+    expect(first.id).not.toBe(agent)
+    expect(reducer(s, { type: 'castVote', voter: first.id, target: agent, now: 1 })).toBe(s)
+    const target = s.round!.speakOrder.find((id) => id !== agent && id !== first.id)!
+    s = reducer(s, { type: 'castVote', voter: first.id, target, now: 1 })
+    s = reducer(s, { type: 'backToDiscussion' })
+    expect(s.phase).toBe('discuss')
+    expect(s.round!.votes).toEqual({})
   })
 })

@@ -1,8 +1,15 @@
 import type { Dispatch } from 'react'
+import { AwardsCard } from '../components/AwardsCard'
 import { Avatar } from '../components/Avatar'
+import { BallotLog } from '../components/BallotLog'
+import { useElapsed } from '../components/useElapsed'
+import { VoteReveal } from '../components/VoteReveal'
+import { roundAwards } from '../game/awards'
+import { tallyOf } from '../game/reveal'
 import { wordName } from '../data/packs'
 import { POINTS } from '../game/engine'
 import type { Action } from '../game/reducer'
+import { useRevealOf } from './revealOf'
 import type { GameState, Round } from '../game/types'
 import { STRINGS } from '../i18n/strings'
 
@@ -25,6 +32,23 @@ export function Results({ state, round, dispatch }: Props) {
     if (spiesWon) return spy ? POINTS.spyWin : 0
     return spy ? 0 : POINTS.agentWin
   }
+  const show = useRevealOf(round)
+  const elapsed = useElapsed(show?.start ?? null, show?.duration ?? 0)
+  if (show && elapsed !== null) {
+    const outIsSpy = round.spyIds.includes(show.show.outId ?? '')
+    return <VoteReveal show={show.show} elapsed={elapsed} name={name} outIsSpy={outIsSpy} t={t} />
+  }
+  // Secret votes know who voted for whom (ties too); quick votes only the counts.
+  const ballots = round.ballots ?? []
+  const awards = roundAwards({
+    spyIds: round.spyIds,
+    dealt: round.speakOrder,
+    ballots,
+    tallies:
+      ballots.length > 0
+        ? ballots.map((count) => Object.fromEntries(tallyOf(count.map((b) => b.target))))
+        : round.eliminations.flatMap((e) => (e.tally ? [e.tally] : [])),
+  })
 
   return (
     <div className="screen">
@@ -65,6 +89,10 @@ export function Results({ state, round, dispatch }: Props) {
           </ol>
         </section>
       )}
+
+      <AwardsCard awards={awards} name={name} t={t} />
+
+      <BallotLog ballots={ballots} spyIds={round.spyIds} name={name} t={t} />
 
       <section className="card">
         <h2>{t.scoreboard}</h2>

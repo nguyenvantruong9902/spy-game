@@ -490,6 +490,21 @@ input::placeholder {
   background: var(--accent);
   color: var(--accent-ink);
 }
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 800;
+}
+.mode-switch {
+  align-self: auto;
+  flex-shrink: 0;
+}
+.mode-switch button {
+  font-weight: 800;
+  white-space: nowrap;
+}
 
 .players {
   list-style: none;
@@ -1240,4 +1255,268 @@ button.peek {
 .voice-bar > .voice-note.muted {
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+/* ---------- vote reveal show ---------- */
+.reveal-backdrop {
+  background: rgba(49, 36, 66, 0.62);
+}
+.modal.reveal {
+  position: relative;
+  min-height: 22rem;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 1.5rem 1rem;
+  overflow: hidden;
+}
+.sound-toggle {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1rem;
+  z-index: 3;
+}
+.reveal-title {
+  font-size: 1.6rem;
+  margin: 0;
+}
+.reveal-title .drum {
+  display: inline-block;
+  animation: wiggle 0.5s ease-in-out infinite;
+}
+.reveal-title .level {
+  display: inline-block;
+  color: var(--danger-dark);
+  animation: pulse 0.5s ease-in-out infinite;
+}
+.ballots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.ballots li {
+  width: 2.6rem;
+  height: 3.2rem;
+  display: grid;
+  place-items: center;
+  font-size: 1.4rem;
+  border-radius: 10px;
+  background: #fff;
+  border: 2px solid var(--border);
+  box-shadow: 0 3px 0 var(--border);
+}
+.ballots li.open {
+  border-color: var(--accent);
+  animation: flip-in 0.45s ease-out;
+}
+.tally-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.tally-bars li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tally-bars .bar {
+  flex: 1;
+  height: 0.9rem;
+  border-radius: 999px;
+  background: #f3e6ee;
+  overflow: hidden;
+}
+.tally-bars .bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.35s ease-out;
+}
+.tally-bars li.lead .bar span {
+  background: var(--danger);
+}
+.tally-bars li.lead .avatar {
+  animation: wiggle 0.6s ease-in-out infinite;
+}
+.face-off {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fighter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+}
+.fighter .avatar.lg {
+  animation: wiggle 0.7s ease-in-out infinite;
+}
+.vs {
+  font-size: 2rem;
+  animation: pulse 0.6s ease-in-out infinite;
+}
+.spotlight {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  padding: 1rem 0.5rem;
+  border-radius: 24px;
+}
+.spotlight h1 {
+  font-size: 1.9rem;
+  margin: 0;
+}
+.spotlight .avatar.lg {
+  width: 7rem;
+  height: 7rem;
+  font-size: 4rem;
+}
+.countdown {
+  margin: 0;
+  font-size: 4.5rem;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--accent);
+  animation: count-pop 1s ease-out;
+}
+@keyframes count-pop {
+  from {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.spotlight.spy {
+  background: linear-gradient(160deg, #f3ebff, #ffe6f1);
+}
+.spotlight.agent {
+  background: linear-gradient(160deg, #e3f1ff, #eef0f5);
+  animation: oops 0.5s ease-in-out 2;
+}
+.role-intro {
+  margin: 0.2rem 0 0;
+  font-weight: 800;
+}
+.role-big {
+  margin: 0;
+  font-size: 1.85rem;
+  font-weight: 900;
+  line-height: 1.15;
+  animation: role-pop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes role-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.bar-name {
+  width: 4.6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.spotlight.spy .role-big {
+  color: var(--spy);
+}
+.spotlight.agent .role-big {
+  color: #3d7fc2;
+}
+@keyframes oops {
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.confetti span {
+  position: absolute;
+  top: -1rem;
+  width: 0.55rem;
+  height: 0.9rem;
+  border-radius: 2px;
+  animation-name: confetti-fall;
+  animation-timing-function: ease-in;
+  animation-fill-mode: both;
+}
+@keyframes confetti-fall {
+  to {
+    top: 110%;
+    transform: rotate(540deg) translateX(1.5rem);
+  }
+}
+
+/* ---------- awards & who voted for whom ---------- */
+.awards ul,
+.ballot-log ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.awards li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 16px;
+  background: #fff8e1;
+}
+.award-title {
+  font-size: 1.05rem;
+}
+.award-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  font-weight: 800;
+}
+.award-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.ballot-log ul {
+  gap: 0.15rem;
+  margin-bottom: 0.6rem;
+}
+.ballot-log li {
+  font-size: 0.95rem;
+}
+.ballot-log p {
+  margin: 0.2rem 0;
 }

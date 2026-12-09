@@ -3,7 +3,8 @@
  * The server keeps the one true game and sends each player a personal View
  * (their own word only — never who the spies are until the round ends).
  */
-import type { EndReason, Winner } from '../game/types'
+import type { RevealShow } from '../game/reveal'
+import type { Ballot, EndReason, Winner } from '../game/types'
 
 export type OnlinePhase = 'lobby' | 'reveal' | 'discuss' | 'vote' | 'out' | 'results'
 
@@ -84,6 +85,10 @@ export interface ViewRound {
   myVote: string | null
   /** Players tied on the last count; everyone votes again. */
   tie: string[] | null
+  /** The last count, played as a show from `at` (server time). */
+  reveal: (RevealShow & { at: number }) | null
+  /** Every count's ballots (who voted for whom), only once the round is over. */
+  ballots: Ballot[][] | null
   /** Voted out so far, with their roles revealed. */
   eliminations: { id: string; votes: number; spy: boolean; left?: boolean }[]
   spiesLeft: number

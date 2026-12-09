@@ -1,7 +1,10 @@
 import type { Dispatch } from 'react'
 import { Avatar } from '../components/Avatar'
+import { useElapsed } from '../components/useElapsed'
+import { VoteReveal } from '../components/VoteReveal'
 import { alivePlayers, isSpy, spiesLeft } from '../game/engine'
 import type { Action } from '../game/reducer'
+import { useRevealOf } from './revealOf'
 import type { GameState, Round } from '../game/types'
 import { STRINGS } from '../i18n/strings'
 
@@ -18,6 +21,13 @@ export function Out({ state, round, dispatch }: Props) {
   const name = state.players.find((p) => p.id === last?.id)?.name ?? '?'
   const spy = last !== undefined && isSpy(round, last.id)
   const alive = alivePlayers(state.players, round)
+  const show = useRevealOf(round)
+  const elapsed = useElapsed(show?.start ?? null, show?.duration ?? 0)
+  const playerName = (id: string) => state.players.find((p) => p.id === id)?.name ?? '?'
+
+  if (show && elapsed !== null) {
+    return <VoteReveal show={show.show} elapsed={elapsed} name={playerName} outIsSpy={spy} t={t} />
+  }
 
   return (
     <div className="screen">

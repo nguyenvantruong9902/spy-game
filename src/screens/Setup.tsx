@@ -139,6 +139,22 @@ export function Setup({ state, dispatch, syncStatus, onOnline }: Props) {
           onChange={(minutes) => dispatch({ type: 'updateSettings', settings: { minutes } })}
         />
         {settings.minutes === UNLIMITED_MINUTES && <p className="hint">{t.noTimeLimit}</p>}
+        <div className="setting-row">
+          <span id="vote-mode-label">{t.voteMode}</span>
+          <div className="lang-switch mode-switch" role="group" aria-labelledby="vote-mode-label">
+            {(['secret', 'quick'] as const).map((mode) => (
+              <button
+                key={mode}
+                className={settings.voteMode === mode ? 'active' : ''}
+                aria-pressed={settings.voteMode === mode}
+                onClick={() => dispatch({ type: 'updateSettings', settings: { voteMode: mode } })}
+              >
+                {mode === 'secret' ? t.voteModeSecret : t.voteModeQuick}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="hint">{settings.voteMode === 'quick' ? t.voteQuickHint : t.voteSecretHint}</p>
       </section>
 
       <p className="bank-summary center">

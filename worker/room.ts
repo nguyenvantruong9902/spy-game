@@ -145,7 +145,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
 
   private async load(code?: string): Promise<OnlineGame> {
     if (!this.game) {
-      this.game = (await this.ctx.storage.get<OnlineGame>('game')) ?? newGame(code ?? '')
+      // Rooms saved by an older version may miss newer fields.
+      this.game = { ...newGame(code ?? ''), ...(await this.ctx.storage.get<OnlineGame>('game')) }
     }
     if (code && !this.game.code) this.game = { ...this.game, code }
     return this.game

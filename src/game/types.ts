@@ -1,4 +1,6 @@
-export type Phase = 'setup' | 'reveal' | 'discuss' | 'vote' | 'out' | 'results'
+import type { RevealShow } from './reveal'
+
+export type Phase ='setup' | 'reveal' | 'discuss' | 'vote' | 'out' | 'results'
 
 export interface Player {
   id: string
@@ -18,7 +20,14 @@ export interface Settings {
   minutes: number
   /** Room whose played-words list this device uses (shared online). Set on first load. */
   roomCode: string
+  /**
+   * One-phone voting: 'secret' passes the phone so each player votes alone;
+   * 'quick' counts raised hands on one screen.
+   */
+  voteMode: VoteMode
 }
+
+export type VoteMode = 'secret' | 'quick'
 
 export interface WordItem {
   /** Stable id, so a round survives a language switch. */
@@ -49,9 +58,19 @@ export type EndReason =
   | 'spies-outnumber' // agents left are no more than spies left
 
 /** One vote's result: the player removed and how many votes they got. */
+/** One player's vote in an online count. */
+export interface Ballot {
+  voter: string
+  target: string
+}
+
 export interface Elimination {
   id: string
   votes: number
+  /** Votes each player got in the count that removed them (one-phone game, for the reveal show). */
+  tally?: Record<string, number>
+  /** When that count happened (one-phone game: the reveal show starts then). */
+  at?: number
   /** Removed by the host for being offline (online play), not voted out. */
   left?: boolean
 }
@@ -77,6 +96,12 @@ export interface Round {
   eliminations: Elimination[]
   winner: Winner | null
   reason: EndReason | null
+  /** Secret vote in progress: each voter's pick so far (voter id → target id). */
+  votes?: Record<string, string>
+  /** Every counted secret vote this round, ties included, in order (shown at the end). */
+  ballots?: Ballot[][]
+  /** The latest count, played as a show from `at` (after a tie the round stays in the vote). */
+  reveal?: (RevealShow & { at: number }) | null
 }
 
 export interface GameState {

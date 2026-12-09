@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
+import { AwardsCard } from '../components/AwardsCard'
 import { Avatar } from '../components/Avatar'
+import { BallotLog } from '../components/BallotLog'
+import { roundAwards } from '../game/awards'
 import { Stepper } from '../components/Stepper'
 import { wordName } from '../data/packs'
 import { MAX_MINUTES, MAX_PLAYERS, maxSpies, MIN_PLAYERS, POINTS, UNLIMITED_MINUTES } from '../game/engine'
@@ -500,6 +503,17 @@ export function ResultsScreen({ view, t, lang, send }: ScreenProps) {
   if (!round || !result) return null
   const spiesWon = result.winner === 'spies'
   const ranking = [...view.players].sort((a, b) => b.score - a.score)
+  const ballots = round.ballots ?? []
+  const awards = roundAwards({
+    spyIds: result.spyIds,
+    dealt: round.speakOrder,
+    ballots,
+    tallies: ballots.map((count) => {
+      const tally: Record<string, number> = {}
+      for (const b of count) tally[b.target] = (tally[b.target] ?? 0) + 1
+      return tally
+    }),
+  })
   const gained = (p: ViewPlayer) => {
     if (!p.inRound) return 0
     const spy = result.spyIds.includes(p.id)
@@ -544,6 +558,10 @@ export function ResultsScreen({ view, t, lang, send }: ScreenProps) {
           </ol>
         </section>
       )}
+
+      <AwardsCard awards={awards} name={name} t={t} />
+
+      <BallotLog ballots={ballots} spyIds={result.spyIds} name={name} t={t} />
 
       <section className="card">
         <h2>{t.scoreboard}</h2>
