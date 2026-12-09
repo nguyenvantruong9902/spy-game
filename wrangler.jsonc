@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "game", // URL: https://game.babyberry.workers.dev
+  "name": "spy-game", // URL: https://spy-game.babyberry.workers.dev
   // Serves the built game and the room API (/api/*) from one Worker.
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",

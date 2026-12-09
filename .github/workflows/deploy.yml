@@ -1,4 +1,4 @@
-# Push to main → test, lint, then deploy to Cloudflare (https://game.babyberry.workers.dev).
+# Push to main → test, lint, then deploy to Cloudflare (https://spy-game.babyberry.workers.dev).
 # Needs two repository secrets (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN   – token from the "Edit Cloudflare Workers" template, plus D1 Edit
 #   CLOUDFLARE_ACCOUNT_ID  – the account id (Workers & Pages overview, right side)

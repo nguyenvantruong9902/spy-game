@@ -44,7 +44,7 @@ In `pnpm dev` the database is a local copy in `.wrangler/`. Delete that folder t
 
 ## Deploy (Cloudflare, free plan)
 
-Live at **https://game.babyberry.workers.dev**: the Worker `game` with the D1 database `spy-game`, both set in `wrangler.jsonc`.
+Live at **https://spy-game.babyberry.workers.dev**: the Worker `spy-game` with the D1 database `spy-game`, both set in `wrangler.jsonc`.
 
 **Automatic:** every push to `main` runs `.github/workflows/deploy.yml`, which tests, lints and deploys.
 It needs two repository secrets (GitHub → Settings → Secrets and variables → Actions):
