@@ -3,7 +3,7 @@
  * The room's Durable Object (room.ts) stores an OnlineGame, runs every message through
  * applyMessage, and sends each player viewFor(...).
  */
-import { PACKS } from '../src/data/packs'
+import { PACKS, TEST_PACK } from '../src/data/packs'
 import {
   alivePlayers,
   applyScores,
@@ -96,11 +96,15 @@ function cleanName(raw: unknown): string | null {
 
 function deal(game: OnlineGame, ctx: Context): Outcome {
   if (game.players.length < MIN_PLAYERS) return fail('not-allowed')
-  // Start a fresh cycle once every word has been played.
+  // Test mode deals only from the small test pack, never the real word bank.
+  const packs = ctx.testMode ? [TEST_PACK] : PACKS
+  // Start a fresh cycle once every word has been played (forgetting only these packs' words).
   let used = [...ctx.used]
-  if (availableWords(PACKS, new Set(used)).length === 0) used = []
+  if (availableWords(packs, new Set(used)).length === 0) {
+    used = used.filter((key) => !packs.some((p) => key.startsWith(`${p.id}/`)))
+  }
   const settings = { ...DEFAULT_SETTINGS, ...game.settings, roomCode: game.code }
-  const round = startRound(game.players, settings, PACKS, ctx.rng, new Set(used))
+  const round = startRound(game.players, settings, packs, ctx.rng, new Set(used))
   used = [...used, wordKey(round.packId, round.word), wordKey(round.packId, round.spyWord)]
   return {
     ok: true,

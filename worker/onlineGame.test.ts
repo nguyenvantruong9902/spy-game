@@ -287,3 +287,29 @@ describe('bots (test mode)', () => {
     expect(g.hostId).toBeNull()
   })
 })
+
+describe('test words (test mode)', () => {
+  const start = (used: string[], testMode: boolean) => {
+    const out = applyMessage(lobby(3), { type: 'start' }, { from: 'player-1', now: 1_000, online: new Set(), used, rng: seeded(5), testMode })
+    if (!out.ok) throw new Error(out.error)
+    return out
+  }
+
+  it('deals only from the small test pack', () => {
+    for (let i = 0; i < 5; i++) expect(start([], true).game.round!.packId).toBe('test')
+    expect(start([], false).game.round!.packId).not.toBe('test')
+  })
+
+  it('runs out after a few rounds and starts over without forgetting real words', () => {
+    let used = ['food-1/pho']
+    const rounds = new Set<number>()
+    for (let i = 0; i < 10; i++) {
+      used = start(used, true).used!
+      rounds.add(used.filter((k) => k.startsWith('test/')).length)
+    }
+    expect(used).toContain('food-1/pho')
+    // Test words were cleared at least once (the count went back down to 2).
+    expect([...rounds]).toContain(2)
+    expect(Math.max(...rounds)).toBeLessThanOrEqual(8)
+  })
+})

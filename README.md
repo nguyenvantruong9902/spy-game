@@ -41,6 +41,7 @@ The server holds the game, so a phone that locks or reloads rejoins where it was
 Rooms are deleted after 24 hours without play. Anyone who knows a code can join, so codes keep groups apart but are not secret.
 
 **Test mode (bots):** to try a whole online game alone, set `TEST_MODE=true`. The host then sees **🤖 Thêm bot** in the lobby; bots see their word and vote for a random player by themselves (the host still marks who has spoken and opens the vote).
+Rooms in test mode deal only the 8 words in `src/data/packs/test.ts` (never the real packs), so the list runs out after a few rounds and starts over.
 
 - Local: `.dev.vars` (copy `.dev.vars.example`; not committed), then restart `pnpm dev`.
 - Deployed: `"vars": { "TEST_MODE": "true" }` in `wrangler.jsonc`, then deploy. Leave it `"false"` for real games.

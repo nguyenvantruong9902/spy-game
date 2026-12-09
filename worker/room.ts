@@ -66,8 +66,10 @@ export class GameRoom extends DurableObject<RoomEnv> {
 
     if (result.used) {
       // A fresh cycle replaces the list; otherwise just add the two new words.
-      if (result.used.length < used.length) await store.replace(game.code, result.used)
-      else await store.add(game.code, result.used.slice(used.length))
+      const next = result.used
+      const grew = used.every((key, i) => next[i] === key)
+      if (grew) await store.add(game.code, next.slice(used.length))
+      else await store.replace(game.code, next)
     }
     await this.save(result.game)
     // Kicked players are disconnected.

@@ -14,6 +14,7 @@ import objects3 from './objects/pack-3'
 import places1 from './places/pack-1'
 import places2 from './places/pack-2'
 import places3 from './places/pack-3'
+import { TEST_PACK } from './test'
 
 /**
  * Every type and its packs. To add a pack: create e.g. places/pack-4.ts
@@ -31,8 +32,11 @@ export const PACKS: WordPack[] = PACK_TYPES.flatMap((t) => t.packs)
 
 export const TOTAL_WORDS = PACKS.reduce((n, p) => n + p.words.length, 0)
 
+export { TEST_PACK }
+
+/** Any pack by id, including the test pack (rooms in test mode deal from it). */
 export function getPack(id: string): WordPack | undefined {
-  return PACKS.find((p) => p.id === id)
+  return id === TEST_PACK.id ? TEST_PACK : PACKS.find((p) => p.id === id)
 }
 
 /** Display name of a word in the given language. */
