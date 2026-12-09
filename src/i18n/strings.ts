@@ -158,6 +158,11 @@ const vi = {
   mutePerson: (name: string) => `Tắt tiếng ${name} trên máy bạn`,
   unmutePerson: (name: string) => `Bật lại tiếng ${name}`,
   tapForSound: '🔊 Chạm để nghe tiếng',
+  voiceConnecting: 'đang kết nối…',
+  voiceConnectingNote: '⏳ Đang kết nối voice…',
+  voiceFailedShort: 'không kết nối được',
+  voiceFailed: (names: string) =>
+    `⚠️ Không kết nối được voice với ${names}. Mạng có thể chặn kết nối trực tiếp: thử đổi Wi-Fi ↔ 4G, hoặc nhờ chủ game bật relay.`,
   micDenied: '🎙️ Chưa được dùng mic. Hãy cho phép micro cho trang này trong cài đặt trình duyệt.',
   micNeedsHttps: '🎙️ Mic chỉ chạy trên trang https, ví dụ trang chính thức của game.',
   micFailed: '🎙️ Không mở được mic. Kiểm tra xem app khác có đang dùng mic không.',
@@ -329,6 +334,11 @@ const en: Strings = {
   mutePerson: (name) => `Mute ${name} on your phone`,
   unmutePerson: (name) => `Unmute ${name}`,
   tapForSound: '🔊 Tap to hear voices',
+  voiceConnecting: 'connecting…',
+  voiceConnectingNote: '⏳ Connecting voice…',
+  voiceFailedShort: "can't connect",
+  voiceFailed: (names) =>
+    `⚠️ Can't connect voice with ${names}. A network may be blocking direct connections: try switching Wi-Fi ↔ mobile data, or ask whoever runs the game to turn on the relay.`,
   micDenied: '🎙️ No access to the mic. Allow the microphone for this site in your browser settings.',
   micNeedsHttps: '🎙️ The mic only works on an https page, like the game’s official site.',
   micFailed: "🎙️ Couldn't open the mic. Check that no other app is using it.",

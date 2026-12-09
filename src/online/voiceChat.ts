@@ -9,6 +9,9 @@ import type { ClientMsg, IceServer, Signal } from './protocol'
 
 export type VoiceError = 'insecure' | 'denied' | 'failed'
 
+/** How the voice connection to one other phone is doing. */
+export type PeerState = 'connecting' | 'connected' | 'failed'
+
 export interface VoiceUi {
   on: boolean
   joining: boolean
@@ -21,6 +24,8 @@ export interface VoiceUi {
   mutedPeers: string[]
   /** The browser blocked playing sound until the next tap. */
   needsTap: boolean
+  /** Connection to each other phone in voice. */
+  peerStates: Record<string, PeerState>
   error: VoiceError | null
 }
 
@@ -38,12 +43,16 @@ interface Peer {
   meter?: Meter
   /** Signals are handled one at a time, in order. */
   queue: Promise<void>
+  /** Gives up waiting (shows failed) if not connected in time; a late success still shows. */
+  giveUp?: ReturnType<typeof setTimeout>
 }
 
 const FALLBACK_ICE: IceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }]
 /** Loudness (0–1) that counts as talking, and how long the ring stays after a word. */
 const TALK_LEVEL = 0.035
 const TALK_HOLD_MS = 450
+/** Browsers can take ~30 s to report a failed connection; tell the player sooner. */
+const CONNECT_TIMEOUT_MS = 15_000
 
 export class VoiceChat {
   private ui: VoiceUi = {
@@ -55,6 +64,7 @@ export class VoiceChat {
     mutedPeers: [],
     needsTap: false,
     error: null,
+    peerStates: {},
   }
   private readonly listeners = new Set<() => void>()
   private readonly peers = new Map<string, Peer>()
@@ -126,7 +136,7 @@ export class VoiceChat {
     void this.ctx?.close().catch(() => {})
     this.ctx = null
     const wasOn = this.ui.on
-    this.update({ on: false, joining: false, speaking: [], needsTap: false })
+    this.update({ on: false, joining: false, speaking: [], needsTap: false, peerStates: {} })
     if (tell && wasOn) this.send({ type: 'voice', on: false, muted: false })
   }
 
@@ -261,9 +271,37 @@ export class VoiceChat {
     }
     pc.oniceconnectionstatechange = () => {
       if (pc.iceConnectionState === 'failed') pc.restartIce()
+      this.trackState(id, peer)
     }
+    pc.onconnectionstatechange = () => this.trackState(id, peer)
+    peer.giveUp = setTimeout(() => {
+      if (this.peerState(peer) !== 'connected') this.setPeerState(id, 'failed')
+    }, CONNECT_TIMEOUT_MS)
+    this.setPeerState(id, 'connecting')
     this.applyPeerAudio()
     return peer
+  }
+
+  /** Connected, failed, or still trying (also while reconnecting after a drop). */
+  private peerState({ pc }: Peer): PeerState {
+    // connectionState is the better summary; older Safari only has iceConnectionState.
+    const state = pc.connectionState ?? pc.iceConnectionState
+    if (state === 'connected' || pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') return 'connected'
+    if (state === 'failed') return 'failed'
+    return 'connecting'
+  }
+
+  private trackState(id: string, peer: Peer) {
+    if (this.peers.get(id) !== peer) return
+    const state = this.peerState(peer)
+    // After the give-up timeout, "still trying" keeps showing as failed until it connects.
+    if (state === 'connecting' && this.ui.peerStates[id] === 'failed') return
+    this.setPeerState(id, state)
+  }
+
+  private setPeerState(id: string, state: PeerState) {
+    if (this.ui.peerStates[id] === state) return
+    this.update({ peerStates: { ...this.ui.peerStates, [id]: state } })
   }
 
   private async handle(from: string, peer: Peer, signal: Signal): Promise<void> {
@@ -301,12 +339,19 @@ export class VoiceChat {
   private close(id: string) {
     const peer = this.peers.get(id)
     if (!peer) return
-    peer.pc.onnegotiationneeded = peer.pc.onicecandidate = peer.pc.ontrack = peer.pc.oniceconnectionstatechange = null
+    peer.pc.onnegotiationneeded = peer.pc.onicecandidate = peer.pc.ontrack = null
+    peer.pc.oniceconnectionstatechange = peer.pc.onconnectionstatechange = null
+    clearTimeout(peer.giveUp)
     peer.pc.close()
     peer.audio.srcObject = null
     peer.audio.remove()
     this.peers.delete(id)
     this.lastLoud.delete(id)
+    if (id in this.ui.peerStates) {
+      const peerStates = { ...this.ui.peerStates }
+      delete peerStates[id]
+      this.update({ peerStates })
+    }
   }
 
   private meterFor(stream: MediaStream): Meter | undefined {
