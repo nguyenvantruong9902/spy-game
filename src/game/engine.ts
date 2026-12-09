@@ -50,9 +50,6 @@ export function canStart(players: Player[]): boolean {
   return players.length >= MIN_PLAYERS && players.length <= MAX_PLAYERS
 }
 
-/** How many words a caught spy picks from when guessing the agents' word. */
-export const CANDIDATE_COUNT = 12
-
 /** Key identifying a word across all packs, as stored in GameState.usedWords. */
 export function wordKey(packId: string, wordId: string): string {
   return `${packId}/${wordId}`
@@ -102,21 +99,10 @@ export function startRound(
     throw new Error(`Need ${MIN_PLAYERS}-${MAX_PLAYERS} players`)
   }
   const { pack, word } = pickWord(packs, rng, used)
-  const groupMates = pack.words.filter((w) => w.group === word.group && w.id !== word.id)
-  const freeMates = groupMates.filter((w) => !used.has(wordKey(pack.id, w.id)))
+  const freeMates = pack.words.filter(
+    (w) => w.group === word.group && w.id !== word.id && !used.has(wordKey(pack.id, w.id)),
+  )
   const spyWord = freeMates[Math.floor(rng() * freeMates.length)]
-
-  // Guess options: the agents' word, its remaining near-meaning siblings (the tricky ones),
-  // then random words from the same pack. Never the spy's own word — they know it's not that.
-  const siblings = shuffle(
-    groupMates.filter((w) => w.id !== spyWord.id),
-    rng,
-  )
-  const others = shuffle(
-    pack.words.filter((w) => w.group !== word.group),
-    rng,
-  )
-  const decoys = [...siblings, ...others].slice(0, CANDIDATE_COUNT - 1)
 
   const spyCount = Math.min(Math.max(1, settings.spyCount), maxSpies(players.length))
   const spyIds = shuffle(players, rng)
@@ -127,15 +113,13 @@ export function startRound(
     packId: pack.id,
     word: word.id,
     spyWord: spyWord.id,
-    candidates: shuffle([word, ...decoys], rng).map((w) => w.id),
     spyIds,
-    firstAskerId: players[Math.floor(rng() * players.length)].id,
+    speakOrder: shuffle(players, rng).map((p) => p.id),
     revealIndex: 0,
     endsAt: null,
     remainingMs: settings.minutes * 60_000,
     untimed: settings.minutes === UNLIMITED_MINUTES,
-    accusedId: null,
-    spyGuess: null,
+    eliminations: [],
     winner: null,
     reason: null,
   }
@@ -143,6 +127,16 @@ export function startRound(
 
 export function isSpy(round: Round, playerId: string): boolean {
   return round.spyIds.includes(playerId)
+}
+
+/** A new random speaking order, different from the current one whenever possible. */
+export function reshuffleOrder(round: Round, rng: Rng = Math.random): Round {
+  const current = round.speakOrder
+  let next = shuffle(current, rng)
+  for (let i = 0; i < 10 && current.length > 1 && next.every((id, k) => id === current[k]); i++) {
+    next = shuffle(current, rng)
+  }
+  return { ...round, speakOrder: next }
 }
 
 /** Remaining discussion time in ms at `now`. */
@@ -161,25 +155,40 @@ export function pauseTimer(round: Round, now: number): Round {
   return { ...round, endsAt: null, remainingMs: remainingMs(round, now) }
 }
 
-/**
- * The table accuses one player. Accusing an agent ends the round for the spies;
- * accusing a spy hands that spy a last-chance guess.
- */
-export function accuse(round: Round, accusedId: string): Round {
-  const stopped = { ...round, endsAt: null, accusedId }
-  if (isSpy(round, accusedId)) return stopped
-  return { ...stopped, winner: 'spies', reason: 'wrong-accusation' }
+/** Votes in total; each player has one. */
+export function totalVotes(votes: Readonly<Record<string, number>>): number {
+  return Object.values(votes).reduce((sum, n) => sum + n, 0)
 }
 
-/** `guess` is a WordItem id. */
-export function guessWord(round: Round, guess: string): Round {
-  const correct = guess === round.word
-  return {
-    ...round,
-    spyGuess: guess,
-    winner: correct ? 'spies' : 'agents',
-    reason: correct ? 'spy-guessed' : 'spy-missed',
-  }
+/** Player ids with the most votes (several on a tie, none before anyone votes). */
+export function topVoted(votes: Readonly<Record<string, number>>): string[] {
+  const max = Math.max(0, ...Object.values(votes))
+  if (max === 0) return []
+  return Object.keys(votes).filter((id) => votes[id] === max)
+}
+
+/** Players still in the round (not voted out). */
+export function alivePlayers(players: readonly Player[], round: Round): Player[] {
+  const out = new Set(round.eliminations.map((e) => e.id))
+  return players.filter((p) => !out.has(p.id))
+}
+
+/** Spies not yet voted out. */
+export function spiesLeft(players: readonly Player[], round: Round): number {
+  return alivePlayers(players, round).filter((p) => isSpy(round, p.id)).length
+}
+
+/**
+ * Votes a player out. Agents win once every spy is out; spies win as soon as the agents left
+ * are no more than the spies left. Otherwise the round goes on.
+ */
+export function eliminate(players: readonly Player[], round: Round, id: string, votes: number): Round {
+  const next: Round = { ...round, endsAt: null, eliminations: [...round.eliminations, { id, votes }] }
+  const spies = spiesLeft(players, next)
+  const agents = alivePlayers(players, next).length - spies
+  if (spies === 0) return { ...next, winner: 'agents', reason: 'spies-caught' }
+  if (agents <= spies) return { ...next, winner: 'spies', reason: 'spies-outnumber' }
+  return next
 }
 
 export const POINTS = { agentWin: 1, spyWin: 2 } as const

@@ -1,5 +1,7 @@
 import type { Dispatch } from 'react'
+import { Avatar } from '../components/Avatar'
 import { wordName } from '../data/packs'
+import { POINTS } from '../game/engine'
 import type { Action } from '../game/reducer'
 import type { GameState, Round } from '../game/types'
 import { STRINGS } from '../i18n/strings'
@@ -13,55 +15,85 @@ interface Props {
 export function Results({ state, round, dispatch }: Props) {
   const { lang } = state.settings
   const t = STRINGS[lang]
-  const name = (id: string | null) => state.players.find((p) => p.id === id)?.name ?? '?'
-  const spyNames = round.spyIds.map(name).join(' & ')
+  const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? '?'
   const spiesWon = round.winner === 'spies'
-  const accused = name(round.accusedId)
-
-  let reason = t.spyMissed(accused, wordName(round.packId, round.spyGuess ?? '', lang))
-  if (round.reason === 'wrong-accusation') reason = t.wrongAccusation(accused)
-  else if (round.reason === 'spy-guessed') reason = t.spyGuessed(accused)
-
+  const reason = round.reason === 'spies-caught' ? t.spiesCaught : t.spiesOutnumber
   const ranking = [...state.players].sort((a, b) => b.score - a.score)
+  /** Points each player got this round (scores are already added). */
+  const gained = (id: string) => {
+    const spy = round.spyIds.includes(id)
+    if (spiesWon) return spy ? POINTS.spyWin : 0
+    return spy ? 0 : POINTS.agentWin
+  }
 
   return (
     <div className="screen">
       <header className={`banner ${spiesWon ? 'spy' : 'agent'}`}>
-        <span className="logo" aria-hidden>{spiesWon ? '🕶️' : '🛡️'}</span>
+        <span className="logo" aria-hidden>{spiesWon ? '😼' : '🎉'}</span>
         <h1>{spiesWon ? t.spiesWin : t.agentsWin}</h1>
         <p>{reason}</p>
       </header>
 
-      <section className="card">
-        <p>
-          {t.agentsWord} <strong>{wordName(round.packId, round.word, lang)}</strong>
-        </p>
-        <p>
-          {t.spiesWord} <strong>{wordName(round.packId, round.spyWord, lang)}</strong>
-        </p>
-        <p>
-          {round.spyIds.length > 1 ? t.spiesLabel : t.spy} <strong>{spyNames}</strong>
-        </p>
+      <section className="word-tiles">
+        <div className="tile agent">
+          <span className="small">{t.agentsWord}</span>
+          <strong>{wordName(round.packId, round.word, lang)}</strong>
+        </div>
+        <div className="tile spy">
+          <span className="small">{t.spiesWord}</span>
+          <strong>{wordName(round.packId, round.spyWord, lang)}</strong>
+          <span className="small">
+            🕶️ {round.spyIds.map(name).join(', ')}
+          </span>
+        </div>
       </section>
+
+      {round.eliminations.length > 0 && (
+        <section className="card">
+          <h2>{t.votedOut}</h2>
+          <ol className="rank-list">
+            {round.eliminations.map((e, i) => (
+              <li key={e.id}>
+                <span className="rank">{i + 1}</span>
+                <Avatar name={name(e.id)} size="sm" />
+                <span className="player-name">
+                  {name(e.id)} {round.spyIds.includes(e.id) ? '🕶️' : '🙂'}
+                </span>
+                <span className="score">{t.votesShort(e.votes)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section className="card">
         <h2>{t.scoreboard}</h2>
-        <ol className="scoreboard">
-          {ranking.map((p) => (
-            <li key={p.id} className={round.spyIds.includes(p.id) ? 'was-spy' : ''}>
-              <span>{p.name}</span>
-              <span className="score">{p.score}</span>
-            </li>
-          ))}
+        <ol className="rank-list">
+          {ranking.map((p, i) => {
+            const plus = gained(p.id)
+            return (
+              <li key={p.id}>
+                <span className="rank">{i + 1}</span>
+                <Avatar name={p.name} size="sm" />
+                <span className="player-name">
+                  {p.name} {round.spyIds.includes(p.id) && '🕶️'}
+                </span>
+                {plus > 0 && <span className="plus">+{plus}</span>}
+                <span className="score big-score">{p.score}</span>
+              </li>
+            )
+          })}
         </ol>
       </section>
 
-      <button className="primary big" onClick={() => dispatch({ type: 'startRound' })}>
-        {t.nextRound}
-      </button>
-      <button className="link" onClick={() => dispatch({ type: 'backToSetup' })}>
-        {t.changeSetup}
-      </button>
+      <div className="actions">
+        <button className="primary big" onClick={() => dispatch({ type: 'startRound' })}>
+          {t.nextRound}
+        </button>
+        <button className="link" onClick={() => dispatch({ type: 'backToSetup' })}>
+          {t.changeSetup}
+        </button>
+      </div>
     </div>
   )
 }

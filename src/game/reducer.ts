@@ -1,16 +1,19 @@
 import { PACKS } from '../data/packs'
 import {
-  accuse,
+  alivePlayers,
   applyScores,
   availableWords,
   canStart,
   createPlayer,
-  guessWord,
+  eliminate,
   initialState,
   MAX_PLAYERS,
   pauseTimer,
+  reshuffleOrder,
   startRound,
   startTimer,
+  topVoted,
+  totalVotes,
   wordKey,
 } from './engine'
 import type { GameState, Rng, Settings } from './types'
@@ -25,12 +28,15 @@ export type Action =
   | { type: 'syncUsedWords'; room: string; file: string[]; lastSynced: string[] | null }
   | { type: 'setRoom'; code: string }
   | { type: 'nextReveal' }
+  | { type: 'shuffleOrder'; rng?: Rng }
   | { type: 'startTimer'; now: number }
   | { type: 'pauseTimer'; now: number }
   | { type: 'goToVote'; now: number }
   | { type: 'backToDiscussion' }
-  | { type: 'accuse'; playerId: string }
-  | { type: 'guess'; word: string }
+  /** Players still in vote; the single most-voted one is out. Ignored until everyone has voted, or on a tie. */
+  | { type: 'vote'; votes: Record<string, number> }
+  /** After someone is voted out (and nobody has won yet): discuss again with the players left. */
+  | { type: 'continueRound' }
   | { type: 'backToSetup' }
 
 export function reducer(state: GameState, action: Action): GameState {
@@ -86,6 +92,9 @@ export function reducer(state: GameState, action: Action): GameState {
       }
       return { ...state, round: { ...round, revealIndex } }
     }
+    case 'shuffleOrder':
+      if (state.phase !== 'discuss' || !round) return state
+      return { ...state, round: reshuffleOrder(round, action.rng) }
     case 'startTimer':
       if (state.phase !== 'discuss' || !round) return state
       return { ...state, round: startTimer(round, action.now) }
@@ -98,18 +107,27 @@ export function reducer(state: GameState, action: Action): GameState {
     case 'backToDiscussion':
       if (state.phase !== 'vote') return state
       return { ...state, phase: 'discuss' }
-    case 'accuse': {
+    case 'vote': {
       if (state.phase !== 'vote' || !round) return state
-      const next = accuse(round, action.playerId)
+      const alive = alivePlayers(state.players, round)
+      const ids = new Set(alive.map((p) => p.id))
+      const valid = Object.entries(action.votes).every(
+        ([id, n]) => ids.has(id) && Number.isInteger(n) && n >= 0,
+      )
+      const leaders = topVoted(action.votes)
+      // Only once every player still in has voted, and only with a single leader.
+      if (!valid || totalVotes(action.votes) !== alive.length || leaders.length !== 1) return state
+      const next = eliminate(state.players, round, leaders[0], action.votes[leaders[0]])
       if (next.winner) {
         return { ...state, phase: 'results', round: next, players: applyScores(state.players, next) }
       }
-      return { ...state, phase: 'guess', round: next }
+      return { ...state, phase: 'out', round: next }
     }
-    case 'guess': {
-      if (state.phase !== 'guess' || !round) return state
-      const next = guessWord(round, action.word)
-      return { ...state, phase: 'results', round: next, players: applyScores(state.players, next) }
+    case 'continueRound': {
+      if (state.phase !== 'out' || !round) return state
+      // Each discussion after a vote gets the full time again.
+      const fresh = { ...round, endsAt: null, remainingMs: state.settings.minutes * 60_000 }
+      return { ...state, phase: 'discuss', round: fresh }
     }
     case 'backToSetup':
       return { ...state, phase: 'setup', round: null }

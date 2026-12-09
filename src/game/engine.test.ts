@@ -1,20 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { getPack, PACK_TYPES, PACKS, TOTAL_WORDS, wordName } from '../data/packs'
 import {
-  accuse,
+  alivePlayers,
   applyScores,
   availableWords,
-  CANDIDATE_COUNT,
   createPlayer,
   DEFAULT_SETTINGS,
-  guessWord,
+  eliminate,
   maxSpies,
   pauseTimer,
   pickWord,
   remainingMs,
+  reshuffleOrder,
   shuffle,
+  spiesLeft,
   startRound,
   startTimer,
+  topVoted,
+  totalVotes,
   UNLIMITED_MINUTES,
   wordKey,
 } from './engine'
@@ -75,28 +78,6 @@ describe('startRound', () => {
     }
   })
 
-  it('offers distinct guess options from the same pack: agents’ word in, spy’s own word out', () => {
-    for (let seed = 1; seed <= 200; seed++) {
-      const round = startRound(makePlayers(4), DEFAULT_SETTINGS, PACKS, seeded(seed))
-      const packIds = new Set(getPack(round.packId)!.words.map((w) => w.id))
-      expect(round.candidates).toHaveLength(CANDIDATE_COUNT)
-      expect(new Set(round.candidates).size).toBe(CANDIDATE_COUNT)
-      expect(round.candidates).toContain(round.word)
-      expect(round.candidates).not.toContain(round.spyWord)
-      for (const id of round.candidates) expect(packIds.has(id)).toBe(true)
-    }
-  })
-
-  it('includes the remaining near-meaning words as tricky guess options', () => {
-    for (let seed = 1; seed <= 100; seed++) {
-      const round = startRound(makePlayers(4), DEFAULT_SETTINGS, PACKS, seeded(seed))
-      const words = getPack(round.packId)!.words
-      const group = words.find((w) => w.id === round.word)!.group
-      const siblings = words.filter((w) => w.group === group && w.id !== round.word && w.id !== round.spyWord)
-      for (const s of siblings) expect(round.candidates).toContain(s.id)
-    }
-  })
-
   it('draws words from every pack over many rounds', () => {
     const rng = seeded(3)
     const seen = new Set<string>()
@@ -125,6 +106,45 @@ describe('startRound', () => {
   })
 })
 
+describe('speaking order', () => {
+  const players = makePlayers(5)
+  const ids = players.map((p) => p.id)
+
+  it('includes every player exactly once', () => {
+    const round = startRound(players, DEFAULT_SETTINGS, PACKS, seeded(3))
+    expect([...round.speakOrder].sort()).toEqual([...ids].sort())
+  })
+
+  it('is random from round to round', () => {
+    const orders = new Set(
+      [1, 2, 3, 4, 5, 6].map((seed) => startRound(players, DEFAULT_SETTINGS, PACKS, seeded(seed)).speakOrder.join()),
+    )
+    expect(orders.size).toBeGreaterThan(1)
+  })
+
+  it('reshuffles to a different order with the same players', () => {
+    const round = startRound(players, DEFAULT_SETTINGS, PACKS, seeded(4))
+    for (let seed = 1; seed <= 20; seed++) {
+      const next = reshuffleOrder(round, seeded(seed)).speakOrder
+      expect([...next].sort()).toEqual([...ids].sort())
+      expect(next).not.toEqual(round.speakOrder)
+    }
+  })
+
+  it('can only be reshuffled during discussion', () => {
+    let s = makePlayers(3).reduce<GameState>(
+      (acc, p) => reducer(acc, { type: 'addPlayer', name: p.name, id: p.id }),
+      initialState,
+    )
+    s = reducer(s, { type: 'startRound', rng: seeded(8) })
+    expect(reducer(s, { type: 'shuffleOrder', rng: seeded(1) })).toBe(s) // still revealing
+    for (let i = 0; i < 3; i++) s = reducer(s, { type: 'nextReveal' })
+    const next = reducer(s, { type: 'shuffleOrder', rng: seeded(1) })
+    expect(next.round!.speakOrder).not.toEqual(s.round!.speakOrder)
+    expect(next.round!.word).toBe(s.round!.word)
+  })
+})
+
 describe('timer', () => {
   it('starts, counts down and pauses', () => {
     const round = startRound(makePlayers(3), { ...DEFAULT_SETTINGS, minutes: 1 }, PACKS, seeded(1))
@@ -137,36 +157,56 @@ describe('timer', () => {
   })
 })
 
-describe('accuse / guess / scores', () => {
-  const players = makePlayers(4)
-  const round = startRound(players, DEFAULT_SETTINGS, PACKS, seeded(9))
-  const spyId = round.spyIds[0]
-  const agentId = players.find((p) => p.id !== spyId)!.id
+describe('voting out and winning', () => {
+  const players = makePlayers(5)
+  const round = startRound(players, { ...DEFAULT_SETTINGS, spyCount: 2 }, PACKS, seeded(9))
+  const [spy1, spy2] = round.spyIds
+  const agents = players.map((p) => p.id).filter((id) => !round.spyIds.includes(id))
+  const score = (list: Player[], id: string) => list.find((p) => p.id === id)!.score
 
-  it('accusing an agent lets the spies win', () => {
-    const r = accuse(round, agentId)
-    expect(r.winner).toBe('spies')
-    expect(r.reason).toBe('wrong-accusation')
-    const scored = applyScores(players, r)
-    expect(scored.find((p) => p.id === spyId)!.score).toBe(2)
-    expect(scored.find((p) => p.id === agentId)!.score).toBe(0)
+  it('keeps going while spies remain and agents outnumber them', () => {
+    const r = eliminate(players, round, spy1, 3)
+    expect(r.winner).toBeNull()
+    expect(r.eliminations).toEqual([{ id: spy1, votes: 3 }])
+    expect(alivePlayers(players, r).map((p) => p.id)).not.toContain(spy1)
+    expect(spiesLeft(players, r)).toBe(1)
+    expect(applyScores(players, r)).toBe(players) // nobody scores mid-round
   })
 
-  it('caught spy who guesses right wins', () => {
-    const r = guessWord(accuse(round, spyId), round.word)
-    expect(r.winner).toBe('spies')
-    expect(r.reason).toBe('spy-guessed')
-  })
-
-  it('caught spy who guesses wrong loses; agents score', () => {
-    const wrong = round.candidates.find((w) => w !== round.word)!
-    const caught = accuse(round, spyId)
-    expect(caught.winner).toBeNull()
-    const r = guessWord(caught, wrong)
+  it('agents win once every spy is voted out', () => {
+    const r = eliminate(players, eliminate(players, round, spy1, 3), spy2, 3)
     expect(r.winner).toBe('agents')
+    expect(r.reason).toBe('spies-caught')
     const scored = applyScores(players, r)
-    expect(scored.filter((p) => p.score === 1)).toHaveLength(3)
-    expect(scored.find((p) => p.id === spyId)!.score).toBe(0)
+    for (const id of agents) expect(score(scored, id)).toBe(1)
+    expect(score(scored, spy1)).toBe(0)
+  })
+
+  it('spies win once agents left equal spies left', () => {
+    // 3 agents vs 2 spies; one agent out leaves 2 vs 2.
+    const r = eliminate(players, round, agents[0], 3)
+    expect(r.winner).toBe('spies')
+    expect(r.reason).toBe('spies-outnumber')
+    const scored = applyScores(players, r)
+    expect(score(scored, spy1)).toBe(2)
+    expect(score(scored, spy2)).toBe(2)
+    expect(score(scored, agents[1])).toBe(0)
+  })
+
+  it('counts a voted-out spy as gone when comparing sides', () => {
+    // Spy out first (3 agents vs 1 spy), then two agents: 2 v 1, then 1 v 1 → spies win.
+    let r = eliminate(players, round, spy1, 3)
+    r = eliminate(players, r, agents[0], 2)
+    expect(r.winner).toBeNull()
+    r = eliminate(players, r, agents[1], 2)
+    expect(r.winner).toBe('spies')
+  })
+
+  it('with 3 players and 1 spy, voting out an agent gives the spy the win', () => {
+    const three = makePlayers(3)
+    const r = startRound(three, DEFAULT_SETTINGS, PACKS, seeded(4))
+    const agent = three.find((p) => !r.spyIds.includes(p.id))!.id
+    expect(eliminate(three, r, agent, 2).winner).toBe('spies')
   })
 })
 
@@ -188,25 +228,96 @@ describe('reducer flow', () => {
     expect(reducer(withPlayers(2), { type: 'startRound' }).phase).toBe('setup')
   })
 
-  it('runs a full round: setup → reveal → discuss → vote → guess → results', () => {
-    let s = reducer(withPlayers(3), { type: 'startRound', rng: seeded(5) })
+  it('runs a full round: vote someone out, keep discussing, then catch the spy', () => {
+    let s = reducer(withPlayers(5), { type: 'updateSettings', settings: { minutes: 2 } })
+    s = reducer(s, { type: 'startRound', rng: seeded(5) })
     expect(s.phase).toBe('reveal')
-    for (let i = 0; i < 3; i++) s = reducer(s, { type: 'nextReveal' })
+    for (let i = 0; i < 5; i++) s = reducer(s, { type: 'nextReveal' })
     expect(s.phase).toBe('discuss')
     s = reducer(s, { type: 'startTimer', now: 0 })
     s = reducer(s, { type: 'goToVote', now: 10_000 })
     expect(s.phase).toBe('vote')
     expect(s.round!.endsAt).toBeNull()
-    s = reducer(s, { type: 'accuse', playerId: s.round!.spyIds[0] })
-    expect(s.phase).toBe('guess')
-    s = reducer(s, { type: 'guess', word: s.round!.word })
+
+    const spy = s.round!.spyIds[0]
+    const agents = s.players.map((p) => p.id).filter((id) => id !== spy)
+    s = reducer(s, { type: 'vote', votes: { [agents[0]]: 3, [spy]: 2 } })
+    expect(s.phase).toBe('out')
+    expect(s.round!.eliminations).toEqual([{ id: agents[0], votes: 3 }])
+    expect(s.round!.winner).toBeNull()
+
+    s = reducer(s, { type: 'continueRound' })
+    expect(s.phase).toBe('discuss')
+    expect(s.round!.remainingMs).toBe(120_000) // fresh discussion time
+    s = reducer(s, { type: 'goToVote', now: 0 })
+
+    // Only the 4 players left vote, and the removed one can't be voted for.
+    expect(reducer(s, { type: 'vote', votes: { [spy]: 5 } })).toBe(s)
+    expect(reducer(s, { type: 'vote', votes: { [spy]: 3, [agents[0]]: 1 } })).toBe(s)
+    s = reducer(s, { type: 'vote', votes: { [spy]: 3, [agents[1]]: 1 } })
     expect(s.phase).toBe('results')
-    expect(s.round!.winner).toBe('spies')
-    expect(s.players.reduce((sum, p) => sum + p.score, 0)).toBe(2)
+    expect(s.round!.winner).toBe('agents')
+    expect(s.players.reduce((sum, p) => sum + p.score, 0)).toBe(4) // 4 agents × 1
 
     s = reducer(s, { type: 'startRound', rng: seeded(6) })
     expect(s.phase).toBe('reveal')
-    expect(s.players.reduce((sum, p) => sum + p.score, 0)).toBe(2) // scores carry over
+    expect(s.round!.eliminations).toEqual([])
+    expect(s.players.reduce((sum, p) => sum + p.score, 0)).toBe(4) // scores carry over
+  })
+
+  it('only continues from the voted-out screen', () => {
+    const s = reducer(withPlayers(3), { type: 'startRound', rng: seeded(5) })
+    expect(reducer(s, { type: 'continueRound' })).toBe(s)
+  })
+})
+
+describe('vote counts', () => {
+  it('tallies votes and finds the most-voted players', () => {
+    expect(totalVotes({ a: 2, b: 1 })).toBe(3)
+    expect(topVoted({})).toEqual([])
+    expect(topVoted({ a: 0, b: 0 })).toEqual([])
+    expect(topVoted({ a: 3, b: 1, c: 0 })).toEqual(['a'])
+    expect(topVoted({ a: 2, b: 2, c: 1 }).sort()).toEqual(['a', 'b'])
+  })
+
+  /** A 4-player round in the vote phase. */
+  function atVote(seed: number): GameState {
+    let s = makePlayers(4).reduce<GameState>(
+      (acc, p) => reducer(acc, { type: 'addPlayer', name: p.name, id: p.id }),
+      initialState,
+    )
+    s = reducer(s, { type: 'startRound', rng: seeded(seed) })
+    for (let i = 0; i < 4; i++) s = reducer(s, { type: 'nextReveal' })
+    return reducer(s, { type: 'goToVote', now: 0 })
+  }
+
+  it('removes the player with the most votes', () => {
+    const s = atVote(11)
+    const spy = s.round!.spyIds[0]
+    const agents = s.players.map((p) => p.id).filter((id) => id !== spy)
+
+    // 1 spy among 4: catching them ends the round for the agents.
+    const caught = reducer(s, { type: 'vote', votes: { [spy]: 3, [agents[0]]: 1 } })
+    expect(caught.phase).toBe('results')
+    expect(caught.round!.eliminations).toEqual([{ id: spy, votes: 3 }])
+    expect(caught.round!.winner).toBe('agents')
+
+    // An agent out leaves 2 agents vs 1 spy: play goes on.
+    const wrong = reducer(s, { type: 'vote', votes: { [agents[1]]: 2, [spy]: 1, [agents[2]]: 1 } })
+    expect(wrong.phase).toBe('out')
+    expect(wrong.round!.eliminations).toEqual([{ id: agents[1], votes: 2 }])
+    expect(wrong.round!.winner).toBeNull()
+  })
+
+  it('removes nobody until all players voted, on a tie, or with more votes than players', () => {
+    const s = atVote(12)
+    const [a, b, c] = s.players.map((p) => p.id)
+    expect(reducer(s, { type: 'vote', votes: { [a]: 2, [b]: 2 } })).toBe(s) // tie
+    expect(reducer(s, { type: 'vote', votes: {} })).toBe(s)
+    expect(reducer(s, { type: 'vote', votes: { [a]: 3 } })).toBe(s) // 3 of 4 votes
+    expect(reducer(s, { type: 'vote', votes: { [a]: 3, [b]: 1 } }).phase).not.toBe('vote') // all 4 in
+    expect(reducer(s, { type: 'vote', votes: { [a]: 4, [c]: 1 } })).toBe(s)
+    expect(reducer(s, { type: 'vote', votes: { [a]: 2, ghost: 1 } })).toBe(s)
   })
 })
 

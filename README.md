@@ -2,7 +2,7 @@
 
 A pass-and-play social deduction party game for 3–12 players on one phone.
 Agents all get the same word; the spy gets a word close in meaning (Phở vs. Bún bò Huế) and doesn't know they're the spy.
-Describe your word without saying it, find the odd one out, and vote them out.
+Describe your word without saying it and vote players out one at a time. Agents win by removing every spy; spies win once agents are no more than spies.
 
 Vietnamese by default, with an English switch (VI/EN) on the setup screen.
 
@@ -23,7 +23,7 @@ pnpm build
 - `worker/` — Cloudflare Worker: the room API (`api.ts`) storing played words in D1 (`store.ts`), and serving the game
 - `src/data/packs/` — the word bank: one folder per type (places, food, jobs, animals, objects), each with several 100-word packs (`pack-1.ts`, `pack-2.ts`…) in Vietnamese + English, arranged in groups of near-meaning words. Each round picks a random unused word from all packs; the spy gets another word from the same group. Words already played are skipped until the bank runs out. To add a pack, create e.g. `places/pack-4.ts` and list it in `packs/index.ts`
 - `src/i18n/strings.ts` — all UI text, Vietnamese and English
-- `src/screens/` — Setup → Reveal → Discuss → Vote → Guess → Results
+- `src/screens/` — Setup → Reveal → Discuss → Vote → Out (role shown, back to Discuss) … → Results
 
 ## Rooms
 

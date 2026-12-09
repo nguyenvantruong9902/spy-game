@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { getPack } from '../data/packs'
-import { UNLIMITED_MINUTES } from './engine'
+import { shuffle, UNLIMITED_MINUTES } from './engine'
 import { initialState, reducer } from './reducer'
 import { diffUsedWords, readRoomWords, writeRoomWords } from './roomApi'
 import { newRoomCode, normalizeRoomCode } from './rooms'
@@ -35,7 +35,8 @@ function load(): GameState {
       const { saveVersion = 0, ...saved } = JSON.parse(raw) as Saved
       // A round saved by an older version (or from a pack that no longer exists) can't be resumed;
       // keep players and scores.
-      const staleRound = saved.round && (!('spyWord' in saved.round) || !getPack(saved.round.packId))
+      const staleRound =
+        saved.round && (!('eliminations' in saved.round) || !getPack(saved.round.packId))
       const settings = { ...initialState.settings, ...saved.settings }
       if (saveVersion < 3) settings.minutes = UNLIMITED_MINUTES
       state = {
@@ -43,6 +44,10 @@ function load(): GameState {
         ...saved,
         settings,
         ...(staleRound && { phase: 'setup', round: null }),
+      }
+      // Rounds saved before the speaking order existed get a random one.
+      if (state.round && !Array.isArray(state.round.speakOrder)) {
+        state = { ...state, round: { ...state.round, speakOrder: shuffle(state.players.map((p) => p.id)) } }
       }
     }
   } catch {

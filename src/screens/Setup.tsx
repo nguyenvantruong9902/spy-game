@@ -12,6 +12,7 @@ import {
 import type { Action } from '../game/reducer'
 import type { GameState } from '../game/types'
 import type { SyncStatus } from '../game/useGame'
+import { Avatar } from '../components/Avatar'
 import { RoomCard } from '../components/RoomCard'
 import { Stepper } from '../components/Stepper'
 import { LANGS, STRINGS } from '../i18n/strings'
@@ -29,6 +30,7 @@ export function Setup({ state, dispatch, syncStatus }: Props) {
   const spyLimit = maxSpies(players.length)
   const hasScores = players.some((p) => p.score > 0)
   const full = players.length >= MAX_PLAYERS
+  const spies = Math.min(settings.spyCount, spyLimit)
   const duplicate = players.some((p) => p.name.toLowerCase() === name.trim().toLowerCase())
   const wordsLeft = useMemo(
     () => availableWords(PACKS, new Set(state.usedWords)).length,
@@ -57,7 +59,7 @@ export function Setup({ state, dispatch, syncStatus }: Props) {
         ))}
       </div>
 
-      <header className="title">
+      <header className="title compact">
         <span className="logo" aria-hidden>🕵️</span>
         <h1>{t.appTitle}</h1>
         <p className="muted">{t.tagline}</p>
@@ -74,14 +76,17 @@ export function Setup({ state, dispatch, syncStatus }: Props) {
             disabled={full}
             aria-label={t.playerName}
           />
-          <button type="submit" disabled={!name.trim() || duplicate || full}>{t.add}</button>
+          <button type="submit" className={name.trim() && !duplicate ? 'primary' : ''} disabled={!name.trim() || duplicate || full}>
+            {t.add}
+          </button>
         </form>
         {duplicate && name.trim() && <p className="hint warn">{t.nameTaken}</p>}
         <ul className="players">
           {players.map((p) => (
             <li key={p.id}>
-              <span>{p.name}</span>
-              {hasScores && <span className="score">{t.points(p.score)}</span>}
+              <Avatar name={p.name} size="sm" />
+              <span className="player-name">{p.name}</span>
+              {hasScores && <span className="score">{p.score}</span>}
               <button
                 className="icon-btn"
                 onClick={() => dispatch({ type: 'removePlayer', id: p.id })}
@@ -92,7 +97,6 @@ export function Setup({ state, dispatch, syncStatus }: Props) {
             </li>
           ))}
         </ul>
-        {players.length < MIN_PLAYERS && <p className="hint">{t.needPlayers(MIN_PLAYERS)}</p>}
         {hasScores && (
           <button className="link" onClick={() => dispatch({ type: 'resetScores' })}>
             {t.resetScores}
@@ -105,7 +109,7 @@ export function Setup({ state, dispatch, syncStatus }: Props) {
           label={t.spies}
           decreaseLabel={t.fewer(t.spies)}
           increaseLabel={t.more(t.spies)}
-          value={Math.min(settings.spyCount, spyLimit)}
+          value={spies}
           min={1}
           max={spyLimit}
           onChange={(spyCount) => dispatch({ type: 'updateSettings', settings: { spyCount } })}
@@ -128,19 +132,19 @@ export function Setup({ state, dispatch, syncStatus }: Props) {
         status={syncStatus}
         t={t}
         onChangeRoom={(code) => dispatch({ type: 'setRoom', code })}
-      />
-
-      <p className="bank-summary muted">
-        📦 {t.bankSummary(PACKS.length, TOTAL_WORDS, wordsLeft)}
-        {state.usedWords.length > 0 && (
-          <>
-            {' · '}
-            <button className="link inline" onClick={() => dispatch({ type: 'resetUsedWords' })}>
-              {t.resetUsed}
-            </button>
-          </>
-        )}
-      </p>
+      >
+        <p className="bank-summary">
+          📦 {t.bankSummary(PACKS.length, TOTAL_WORDS, wordsLeft)}
+          {state.usedWords.length > 0 && (
+            <>
+              {' · '}
+              <button className="link inline" onClick={() => dispatch({ type: 'resetUsedWords' })}>
+                {t.resetUsed}
+              </button>
+            </>
+          )}
+        </p>
+      </RoomCard>
 
       <details className="card rules">
         <summary>{t.howToPlay}</summary>
@@ -151,13 +155,17 @@ export function Setup({ state, dispatch, syncStatus }: Props) {
         </ol>
       </details>
 
-      <button
-        className="primary big"
-        disabled={!canStart(players)}
-        onClick={() => dispatch({ type: 'startRound' })}
-      >
-        {t.start}
-      </button>
+      <div className="actions">
+        <button
+          className="primary big"
+          disabled={!canStart(players)}
+          onClick={() => dispatch({ type: 'startRound' })}
+        >
+          {players.length < MIN_PLAYERS
+            ? t.needMore(MIN_PLAYERS - players.length)
+            : t.startWith(players.length, spies)}
+        </button>
+      </div>
     </div>
   )
 }

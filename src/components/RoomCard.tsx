@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react'
+import { useState, type ReactNode, type SubmitEvent } from 'react'
 import { newRoomCode, normalizeRoomCode, roomLink } from '../game/rooms'
 import type { SyncStatus } from '../game/useGame'
 import type { Strings } from '../i18n/strings'
@@ -8,10 +8,12 @@ interface Props {
   status: SyncStatus
   t: Strings
   onChangeRoom: (code: string) => void
+  /** Extra lines shown under the room (the word bank summary). */
+  children?: ReactNode
 }
 
 /** Shows the room code, shares it, and lets the group switch to another room. */
-export function RoomCard({ room, status, t, onChangeRoom }: Props) {
+export function RoomCard({ room, status, t, onChangeRoom, children }: Props) {
   const [editing, setEditing] = useState(false)
   const [input, setInput] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
@@ -52,11 +54,18 @@ export function RoomCard({ room, status, t, onChangeRoom }: Props) {
 
   return (
     <section className="card room">
+      <h2>{t.wordsAndRoom}</h2>
+      {children}
       <div className="room-row">
-        <span>🔑 {t.room}</span>
-        <strong className="room-code">{room}</strong>
-        <button onClick={share}>{t.share}</button>
-        {!editing && <button onClick={() => setEditing(true)}>{t.changeRoom}</button>}
+        <span className="room-label">
+          🔑 {t.room} <strong className="room-code">{room}</strong>
+        </span>
+        <button className="small-btn" onClick={share}>{t.share}</button>
+        {!editing && (
+          <button className="small-btn" onClick={() => setEditing(true)}>
+            {t.changeRoom}
+          </button>
+        )}
       </div>
 
       {editing && (

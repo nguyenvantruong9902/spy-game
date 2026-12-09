@@ -1,4 +1,4 @@
-export type Phase = 'setup' | 'reveal' | 'discuss' | 'vote' | 'guess' | 'results'
+export type Phase = 'setup' | 'reveal' | 'discuss' | 'vote' | 'out' | 'results'
 
 export interface Player {
   id: string
@@ -45,9 +45,14 @@ export interface PackType {
 export type Winner = 'agents' | 'spies'
 
 export type EndReason =
-  | 'wrong-accusation' // agents voted out an innocent agent
-  | 'spy-guessed' // caught spy guessed the word correctly
-  | 'spy-missed' // caught spy guessed wrong
+  | 'spies-caught' // every spy was voted out
+  | 'spies-outnumber' // agents left are no more than spies left
+
+/** One vote's result: the player removed and how many votes they got. */
+export interface Elimination {
+  id: string
+  votes: number
+}
 
 export interface Round {
   /** Pack the secret word was drawn from. */
@@ -56,10 +61,9 @@ export interface Round {
   word: string
   /** WordItem id the spies get: a different word from the same near-meaning group. */
   spyWord: string
-  /** WordItem ids a caught spy chooses from (agents' word + decoys, never the spy's own word). */
-  candidates: string[]
   spyIds: string[]
-  firstAskerId: string
+  /** Player ids in the order they describe their word; reshuffled each round. */
+  speakOrder: string[]
   revealIndex: number
   /** Timestamp (ms) when discussion ends while running; null when paused or not started. */
   endsAt: number | null
@@ -67,9 +71,8 @@ export interface Round {
   remainingMs: number
   /** No time limit: the timer never runs and players vote when ready. */
   untimed?: boolean
-  accusedId: string | null
-  /** WordItem id the caught spy guessed. */
-  spyGuess: string | null
+  /** Players voted out so far, in order. They no longer speak or vote. */
+  eliminations: Elimination[]
   winner: Winner | null
   reason: EndReason | null
 }
