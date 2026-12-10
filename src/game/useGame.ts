@@ -25,8 +25,8 @@ function load(): GameState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
-      // `usedWords` is only present in saves from before words moved online; it's kept once so
-      // those words get added to the room, and never written back to the browser.
+      // `usedWords` holds words played here that hadn't reached the room's online list yet
+      // (e.g. played offline, then the app was closed); the first sync adds them to the room.
       const { saveVersion = 0, ...saved } = JSON.parse(raw) as Saved
       // A round saved by an older version (or from a pack that no longer exists) can't be resumed;
       // keep players and scores.
@@ -53,11 +53,14 @@ function load(): GameState {
   return { ...state, settings: { ...state.settings, roomCode } }
 }
 
-function saveToBrowser(state: GameState) {
-  // usedWords: undefined → left out of the JSON; they're stored online per room instead.
+/**
+ * Played words live online per room; the browser keeps only those not confirmed online yet
+ * (`pending`), so words played while the server is unreachable aren't lost if the app closes.
+ */
+function saveToBrowser(state: GameState, pending: readonly string[]) {
   localStorage.setItem(
     STORAGE_KEY,
-    JSON.stringify({ ...state, usedWords: undefined, saveVersion: SAVE_VERSION }),
+    JSON.stringify({ ...state, usedWords: pending, saveVersion: SAVE_VERSION }),
   )
 }
 
@@ -73,8 +76,18 @@ export function useGame() {
   const currentRoom = useRef(room)
   /** What the room's online list is known to contain; null until read. */
   const synced = useRef<{ room: string; keys: string[] } | null>(null)
+  const latest = useRef(state)
 
-  useEffect(() => saveToBrowser(state), [state])
+  const save = useCallback(() => {
+    const s = latest.current
+    const known = synced.current?.room === s.settings.roomCode ? new Set(synced.current.keys) : null
+    saveToBrowser(s, known ? s.usedWords.filter((k) => !known.has(k)) : s.usedWords)
+  }, [])
+
+  useEffect(() => {
+    latest.current = state
+    save()
+  }, [state, save])
 
   useEffect(() => {
     currentRoom.current = room
@@ -87,7 +100,8 @@ export function useGame() {
     dispatch({ type: 'syncUsedWords', room: forRoom, file: keys, lastSynced })
     synced.current = { room: forRoom, keys }
     setSyncStatus('saved')
-  }, [])
+    save()
+  }, [save])
   const unreachable = useCallback(() => setSyncStatus('offline'), [])
 
   // On start, on the setup screen, after switching rooms, and when the app comes back
@@ -114,8 +128,9 @@ export function useGame() {
     writeRoomWords(room, change).then(() => {
       if (synced.current?.room === room) synced.current = { room, keys: [...after] }
       setSyncStatus('saved')
+      save() // nothing pending any more
     }, unreachable)
-  }, [state.usedWords, room, syncStatus, unreachable])
+  }, [state.usedWords, room, syncStatus, unreachable, save])
 
   return [state, dispatch, syncStatus] as const
 }

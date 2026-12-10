@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers'
 import { isBot, PLAYER_ID, type IceServer, type ServerMsg, type View, type VoiceMsg } from '../src/online/protocol'
-import { applyMessage, botsAct, newGame, parseClientMsg, viewFor, type OnlineGame } from './onlineGame'
+import { applyMessage, botsAct, newGame, parseClientMsg, viewFor, wordsListOf, type OnlineGame } from './onlineGame'
 import { D1Store } from './store'
 import { fetchIceServers, isVoiceType, parseVoiceMsg, TURN_TTL_SECONDS, type TurnEnv } from './voice'
 
@@ -69,7 +69,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
 
     const game = await this.load()
     const store = new D1Store(this.env.DB)
-    const used = msg.type === 'start' ? await store.list(game.code) : []
+    const list = wordsListOf(game)
+    const used = msg.type === 'start' ? await store.list(list) : []
     const ctx = { from: player, now: Date.now(), online: this.online(), used, testMode: this.testMode }
     const result = applyMessage(game, msg, ctx)
     if (!result.ok) return send(ws, { type: 'error', code: result.error })
@@ -79,8 +80,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
       // A fresh cycle replaces the list; otherwise just add the two new words.
       const next = result.used
       const grew = used.every((key, i) => next[i] === key)
-      if (grew) await store.add(game.code, next.slice(used.length))
-      else await store.replace(game.code, next)
+      if (grew) await store.add(list, next.slice(used.length))
+      else await store.replace(list, next)
     }
     await this.save(result.game)
     // Kicked players are disconnected.

@@ -10,7 +10,8 @@ export type OnlinePhase = 'lobby' | 'reveal' | 'discuss' | 'vote' | 'out' | 'res
 
 /** Messages a phone sends. Host-only ones are marked. */
 export type ClientMsg =
-  | { type: 'join'; name: string; create: boolean }
+  // words: when creating, this phone's played-words list code, so the room skips words it played before.
+  | { type: 'join'; name: string; create: boolean; words?: string }
   | { type: 'settings'; spyCount?: number; minutes?: number } // host, lobby
   | { type: 'kick'; id: string } // host, lobby
   | { type: 'removeOffline'; id: string } // host, during a round: take an offline player out of it

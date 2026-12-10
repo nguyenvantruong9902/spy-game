@@ -38,7 +38,8 @@ export function useRoom(session: Session) {
       ws.onopen = () => {
         attempt = 0
         setConnection('open')
-        ws.send(JSON.stringify({ type: 'join', name: session.name, create } satisfies ClientMsg))
+        const words = create ? session.words : undefined
+        ws.send(JSON.stringify({ type: 'join', name: session.name, create, ...(words && { words }) } satisfies ClientMsg))
         create = false
       }
       ws.onmessage = (e) => {
@@ -82,7 +83,7 @@ export function useRoom(session: Session) {
       document.removeEventListener('visibilitychange', onVisible)
       socket.current?.close()
     }
-  }, [session.code, session.name, session.create])
+  }, [session.code, session.name, session.create, session.words])
 
   const send = useCallback((msg: ClientMsg) => {
     const ws = socket.current

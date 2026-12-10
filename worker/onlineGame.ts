@@ -47,6 +47,19 @@ export interface OnlineGame {
   reveal: Reveal | null
   /** Every counted vote this round (who voted for whom), shown at the end. */
   ballots: Ballot[][]
+  /**
+   * Played-words list this room deals around: the creator's phone's own list, so words that
+   * phone has already played (offline or in earlier rooms) don't come up again. null: the room code.
+   */
+  wordsList: string | null
+}
+
+/** A played-words list code as phones make them (see src/game/rooms.ts): 4–8 capitals/digits. */
+const LIST_CODE = /^[A-Z0-9]{4,8}$/
+
+/** Where a room's played words are stored. */
+export function wordsListOf(game: OnlineGame): string {
+  return game.wordsList ?? game.code
 }
 
 export interface Reveal extends RevealShow {
@@ -67,6 +80,7 @@ export function newGame(code: string): OnlineGame {
     tie: null,
     reveal: null,
     ballots: [],
+    wordsList: null,
   }
 }
 
@@ -171,8 +185,11 @@ export function applyMessage(game: OnlineGame, msg: ClientMsg, ctx: Context): Ou
     }
     if (game.players.length === 0 && !msg.create) return fail('not-found')
     if (game.players.length >= MAX_PLAYERS) return fail('full')
+    // The phone creating the room brings its played-words list; later joiners can't change it.
+    const creating = game.players.length === 0
     return ok({
       ...game,
+      ...(creating && { wordsList: msg.words && LIST_CODE.test(msg.words) ? msg.words : null }),
       hostId: game.hostId ?? from,
       players: [...game.players, { id: from, name, score: 0 }],
     })
@@ -401,7 +418,12 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
   switch (m.type) {
     case 'join':
       return typeof m.name === 'string' && typeof m.create === 'boolean'
-        ? { type: 'join', name: m.name.slice(0, 100), create: m.create }
+        ? {
+            type: 'join',
+            name: m.name.slice(0, 100),
+            create: m.create,
+            ...(str(m.words) && { words: m.words as string }),
+          }
         : null
     case 'settings':
       return {

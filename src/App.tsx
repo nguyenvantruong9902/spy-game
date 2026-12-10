@@ -49,7 +49,9 @@ export default function App() {
           create={mode.create}
           code={mode.code}
           onBack={() => setMode({ kind: 'local' })}
-          onJoin={(session) => {
+          onJoin={(joined) => {
+            // A new room skips the words this phone has already played (its own list, as offline).
+            const session = joined.create ? { ...joined, words: state.settings.roomCode } : joined
             saveSession(session)
             setMode({ kind: 'online', session })
           }}

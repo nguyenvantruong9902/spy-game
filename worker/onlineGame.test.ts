@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { canTalk, type ClientMsg } from '../src/online/protocol'
-import { applyMessage, botsAct, newGame, parseClientMsg, roundPlayers, viewFor, type OnlineGame } from './onlineGame'
+import { applyMessage, botsAct, newGame, parseClientMsg, roundPlayers, viewFor, wordsListOf, type OnlineGame } from './onlineGame'
 
 /** Deterministic PRNG (mulberry32). */
 function seeded(seed: number) {
@@ -48,6 +48,36 @@ describe('joining', () => {
     const g = lobby(3)
     expect(g.hostId).toBe('player-1')
     expect(g.players.map((p) => p.name)).toEqual(['An', 'Bình', 'Chi'])
+  })
+
+  it("deals around the creator's own played-words list, which later joiners can't change", () => {
+    let g = send(newGame('ROOM1'), 'player-1', { type: 'join', name: 'An', create: true, words: 'MYLIST' }).game
+    expect(wordsListOf(g)).toBe('MYLIST')
+    g = send(g, 'player-2', { type: 'join', name: 'Bình', create: false, words: 'OTHER1' }).game
+    g = send(g, 'player-1', { type: 'join', name: 'An Nguyễn', create: false, words: 'OTHER2' }).game
+    expect(wordsListOf(g)).toBe('MYLIST')
+  })
+
+  it('falls back to the room code without a valid list code', () => {
+    expect(wordsListOf(lobby(1))).toBe('ROOM1')
+    const bad = send(newGame('ROOM1'), 'player-1', { type: 'join', name: 'An', create: true, words: '../x' }).game
+    expect(wordsListOf(bad)).toBe('ROOM1')
+    expect(parseClientMsg({ type: 'join', name: 'An', create: true, words: 'MYLIST' })).toEqual({
+      type: 'join', name: 'An', create: true, words: 'MYLIST',
+    })
+  })
+
+  it('never deals words the list has already played', () => {
+    const g = lobby(3)
+    const first = send(g, 'player-1', { type: 'start' })
+    const used = first.used!
+    for (let i = 0; i < 20; i++) {
+      const next = send(g, 'player-1', { type: 'start' }, [], used)
+      const round = next.game.round!
+      expect(used).not.toContain(`${round.packId}/${round.word}`)
+      expect(used).not.toContain(`${round.packId}/${round.spyWord}`)
+      used.push(`${round.packId}/${round.word}`, `${round.packId}/${round.spyWord}`)
+    }
   })
 
   it('refuses a missing room, a taken name and a bad name', () => {

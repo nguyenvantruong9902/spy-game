@@ -20,6 +20,8 @@ export interface Session {
   name: string
   /** Create the room if it doesn't exist yet (only for the phone that made it). */
   create: boolean
+  /** When creating: this phone's played-words list code, which the room then deals around. */
+  words?: string
 }
 
 export function loadSession(): Session | null {
