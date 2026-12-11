@@ -16,6 +16,7 @@ import {
   maxSpies,
   MIN_PLAYERS,
   pauseTimer,
+  recordSpies,
   reshuffleOrder,
   shuffle,
   spiesLeft,
@@ -25,7 +26,7 @@ import {
   UNLIMITED_MINUTES,
   wordKey,
 } from '../src/game/engine'
-import type { Ballot, Player, Rng, Round } from '../src/game/types'
+import type { Ballot, Player, Rng, Round, SpyHistory } from '../src/game/types'
 import type { RevealShow } from '../src/game/reveal'
 import { BOT_PREFIX, isBot, MAX_NAME_LENGTH, type ClientMsg, type ErrorCode, type OnlinePhase, type View } from '../src/online/protocol'
 
@@ -52,8 +53,8 @@ export interface OnlineGame {
    * phone has already played (offline or in earlier rooms) don't come up again. null: the room code.
    */
   wordsList: string | null
-  /** Last round's spies, kept so the next round picks someone else (missing in older rooms). */
-  lastSpies?: string[]
+  /** Who has been spy in this room, so spies rarely repeat and turns even out (missing in older rooms). */
+  spyHistory?: SpyHistory
 }
 
 /** A played-words list code as phones make them (see src/game/rooms.ts): 4–8 capitals/digits. */
@@ -132,12 +133,12 @@ function deal(game: OnlineGame, ctx: Context): Outcome {
     used = used.filter((key) => !packs.some((p) => key.startsWith(`${p.id}/`)))
   }
   const settings = { ...DEFAULT_SETTINGS, ...game.settings, roomCode: game.code }
-  const round = startRound(game.players, settings, packs, ctx.rng, new Set(used), game.lastSpies)
+  const round = startRound(game.players, settings, packs, ctx.rng, new Set(used), game.spyHistory)
   used = [...used, wordKey(round.packId, round.word), wordKey(round.packId, round.spyWord)]
   return {
     ok: true,
     used,
-    game: { ...game, phase: 'reveal', round, lastSpies: round.spyIds, seen: [], spoken: [], votes: {}, tie: null, reveal: null, ballots: [] },
+    game: { ...game, phase: 'reveal', round, spyHistory: recordSpies(game.spyHistory, round.spyIds), seen: [], spoken: [], votes: {}, tie: null, reveal: null, ballots: [] },
   }
 }
 

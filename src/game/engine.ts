@@ -1,4 +1,4 @@
-import type { GameState, Player, Rng, Round, Settings, WordItem, WordPack } from './types'
+import type { GameState, Player, Rng, Round, Settings, SpyHistory, WordItem, WordPack } from './types'
 
 export const MIN_PLAYERS = 3
 export const MAX_PLAYERS = 12
@@ -96,7 +96,7 @@ export function startRound(
   packs: readonly WordPack[],
   rng: Rng = Math.random,
   used: ReadonlySet<string> = new Set(),
-  lastSpies: readonly string[] = [],
+  history?: SpyHistory,
 ): Round {
   if (!canStart(players)) {
     throw new Error(`Need ${MIN_PLAYERS}-${MAX_PLAYERS} players`)
@@ -108,7 +108,7 @@ export function startRound(
   const spyWord = freeMates[Math.floor(rng() * freeMates.length)]
 
   const spyCount = Math.min(Math.max(1, settings.spyCount), maxSpies(players.length))
-  const spyIds = pickSpies(players, spyCount, rng, lastSpies)
+  const spyIds = pickSpies(players, spyCount, rng, history)
 
   return {
     packId: pack.id,
@@ -126,20 +126,51 @@ export function startRound(
   }
 }
 
+/** How much less likely last round's spies are to be picked again: rare, never ruled out. */
+export const LAST_SPY_WEIGHT = 0.25
+/** Each time a player has been spy more than the least-picked player halves their chance. */
+export const EXTRA_TIME_WEIGHT = 0.5
+
 /**
- * Picks the spies, avoiding last round's spies: they're only chosen again when there
- * aren't enough other players to fill every spy seat.
+ * How likely each player is to be a spy next, relative to the others. Nobody is ever ruled out,
+ * so nobody can be sure they're an agent. Players with no record yet (just joined) count as
+ * having been spy as often as the least-picked player, so they aren't favoured.
  */
+export function spyWeights(players: readonly Player[], history?: SpyHistory): number[] {
+  const counts = history?.counts ?? {}
+  const known = players.map((p) => counts[p.id]).filter((n): n is number => typeof n === 'number')
+  const fewest = known.length > 0 ? Math.min(...known) : 0
+  const last = new Set(history?.last ?? [])
+  return players.map((p) => {
+    const extra = Math.max(0, (counts[p.id] ?? fewest) - fewest)
+    return EXTRA_TIME_WEIGHT ** extra * (last.has(p.id) ? LAST_SPY_WEIGHT : 1)
+  })
+}
+
+/** Picks the spies at random, weighted by spyWeights (one seat at a time, no one twice). */
 export function pickSpies(
   players: readonly Player[],
   spyCount: number,
   rng: Rng = Math.random,
-  lastSpies: readonly string[] = [],
+  history?: SpyHistory,
 ): string[] {
-  const wasSpy = new Set(lastSpies)
-  const fresh = shuffle(players.filter((p) => !wasSpy.has(p.id)), rng)
-  const repeat = shuffle(players.filter((p) => wasSpy.has(p.id)), rng)
-  return [...fresh, ...repeat].slice(0, spyCount).map((p) => p.id)
+  const weights = spyWeights(players, history)
+  const pool = players.map((p, i) => ({ id: p.id, weight: weights[i] }))
+  const spies: string[] = []
+  while (spies.length < spyCount && pool.length > 0) {
+    let r = rng() * pool.reduce((sum, c) => sum + c.weight, 0)
+    let i = 0
+    while (i < pool.length - 1 && r >= pool[i].weight) r -= pool[i++].weight
+    spies.push(pool.splice(i, 1)[0].id)
+  }
+  return spies
+}
+
+/** The spy history after a round with these spies. */
+export function recordSpies(history: SpyHistory | undefined, spyIds: readonly string[]): SpyHistory {
+  const counts = { ...history?.counts }
+  for (const id of spyIds) counts[id] = (counts[id] ?? 0) + 1
+  return { last: [...spyIds], counts }
 }
 
 export function isSpy(round: Round, playerId: string): boolean {

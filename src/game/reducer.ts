@@ -9,6 +9,7 @@ import {
   initialState,
   MAX_PLAYERS,
   pauseTimer,
+  recordSpies,
   reshuffleOrder,
   startRound,
   startTimer,
@@ -61,18 +62,23 @@ export function reducer(state: GameState, action: Action): GameState {
     case 'updateSettings':
       return { ...state, settings: { ...state.settings, ...action.settings } }
     case 'resetScores':
-      return { ...state, players: state.players.map((p) => ({ ...p, score: 0 })) }
+      // A new game night: spy turns start even again (last round's spy is still remembered).
+      return {
+        ...state,
+        players: state.players.map((p) => ({ ...p, score: 0 })),
+        spyHistory: state.spyHistory && { last: state.spyHistory.last, counts: {} },
+      }
     case 'startRound': {
       if (!canStart(state.players)) return state
       // Skip words already played; once (nearly) everything is used, start a fresh cycle.
       let used = new Set(state.usedWords)
       if (availableWords(PACKS, used).length === 0) used = new Set()
-      const next = startRound(state.players, state.settings, PACKS, action.rng, used, state.lastSpies)
+      const next = startRound(state.players, state.settings, PACKS, action.rng, used, state.spyHistory)
       return {
         ...state,
         phase: 'reveal',
         round: next,
-        lastSpies: next.spyIds,
+        spyHistory: recordSpies(state.spyHistory, next.spyIds),
         usedWords: [...used, wordKey(next.packId, next.word), wordKey(next.packId, next.spyWord)],
       }
     }

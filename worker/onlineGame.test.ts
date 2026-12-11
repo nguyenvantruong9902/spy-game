@@ -458,24 +458,22 @@ describe('vote reveal', () => {
 })
 
 describe('spy rotation', () => {
-  it('deals a different spy each round, also after going back to the lobby', () => {
-    let g = lobby(4)
-    let last: string[] = []
-    for (let i = 0; i < 10; i++) {
-      const out = applyMessage(g, { type: 'start' }, { from: 'player-1', now: 1_000, online: new Set(), used: [], rng: seeded(i) })
-      if (!out.ok) throw new Error(out.error)
-      g = out.game
-      expect(g.round!.spyIds.some((id) => last.includes(id))).toBe(false)
-      last = g.round!.spyIds
-      g = send(g, 'player-1', { type: 'toLobby' }).game
-      expect(g.lastSpies).toEqual(last)
-    }
+  it('keeps the room’s spy history across rounds and the lobby', () => {
+    let g = send(lobby(4), 'player-1', { type: 'start' }).game
+    const first = g.round!.spyIds
+    expect(g.spyHistory).toEqual({ last: first, counts: { [first[0]]: 1 } })
+    g = send(g, 'player-1', { type: 'toLobby' }).game
+    expect(g.spyHistory!.last).toEqual(first)
+    g = send(g, 'player-1', { type: 'start' }).game
+    expect(Object.values(g.spyHistory!.counts).reduce((a, b) => a + b, 0)).toBe(2)
   })
 
-  it('rooms saved without the field still deal, and never show last spies to phones', () => {
-    const old: OnlineGame = { ...lobby(3), lastSpies: undefined }
+  it('rooms saved without spy history still deal, and phones never see it', () => {
+    const old: OnlineGame = { ...lobby(3), spyHistory: undefined }
     const g = send(old, 'player-1', { type: 'start' }).game
-    expect(g.lastSpies).toEqual(g.round!.spyIds)
-    expect(JSON.stringify(viewFor(g, 'player-2', new Set()))).not.toContain('lastSpies')
+    expect(g.spyHistory!.last).toEqual(g.round!.spyIds)
+    for (const id of ids(3)) {
+      expect(JSON.stringify(viewFor(g, id, new Set()))).not.toContain('spyHistory')
+    }
   })
 })

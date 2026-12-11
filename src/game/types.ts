@@ -111,8 +111,14 @@ export interface GameState {
   round: Round | null
   /** Words already dealt in this room (agents' and spy's), as wordKey(packId, wordId). Skipped until all are used. */
   usedWords: string[]
-  /** Last round's spies, kept so the next round picks someone else (missing in older saves). */
-  lastSpies?: string[]
+  /** Who has been spy, so the next round rarely repeats a spy and turns even out (missing in older saves). */
+  spyHistory?: SpyHistory
+}
+
+/** Who was spy last round, and how many rounds each player has been spy. */
+export interface SpyHistory {
+  last: string[]
+  counts: Record<string, number>
 }
 
 /** Returns a float in [0, 1). Injected so the engine stays deterministic in tests. */

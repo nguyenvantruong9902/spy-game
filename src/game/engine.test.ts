@@ -10,6 +10,8 @@ import {
   maxSpies,
   pauseTimer,
   pickSpies,
+  recordSpies,
+  spyWeights,
   pickWord,
   remainingMs,
   reshuffleOrder,
@@ -583,46 +585,75 @@ describe('spy rotation', () => {
       initialState,
     )
 
-  it('never picks last round’s spy again while others can take the seat', () => {
+  /** Plays `rounds` rounds of picking; returns how often a spy repeated and each player's spy count. */
+  function simulate(n: number, spyCount: number, rounds: number, seed: number) {
+    const players = makePlayers(n)
+    const rng = seeded(seed)
+    let history = recordSpies(undefined, [])
+    let repeats = 0
+    for (let i = 0; i < rounds; i++) {
+      const spies = pickSpies(players, spyCount, rng, history)
+      expect(new Set(spies).size).toBe(spyCount)
+      if (spies.some((id) => history.last.includes(id))) repeats++
+      history = recordSpies(history, spies)
+    }
+    return { repeats, counts: players.map((p) => history.counts[p.id] ?? 0) }
+  }
+
+  it('makes last round’s spy less likely, but never impossible', () => {
     const players = makePlayers(5)
-    const rng = seeded(11)
-    let last: string[] = []
-    for (let i = 0; i < 200; i++) {
-      const spies = pickSpies(players, 2, rng, last)
-      expect(spies).toHaveLength(2)
-      expect(spies.filter((id) => last.includes(id))).toEqual([])
-      last = spies
+    const w = spyWeights(players, { last: ['p1'], counts: { p1: 1, p2: 1, p3: 1, p4: 1, p5: 1 } })
+    expect(w).toEqual([0.25, 1, 1, 1, 1])
+  })
+
+  it('makes players who were spy more often less likely', () => {
+    const w = spyWeights(makePlayers(3), { last: [], counts: { p1: 0, p2: 1, p3: 2 } })
+    expect(w).toEqual([1, 0.5, 0.25])
+  })
+
+  it('counts a newcomer as the least-picked player, not favoured above everyone', () => {
+    const w = spyWeights(makePlayers(3), { last: [], counts: { p1: 2, p2: 3 } })
+    expect(w).toEqual([1, 0.5, 1])
+  })
+
+  it('treats everyone the same with no history', () => {
+    expect(spyWeights(makePlayers(4))).toEqual([1, 1, 1, 1])
+  })
+
+  it('repeats a spy only rarely, yet sometimes', () => {
+    const { repeats } = simulate(4, 1, 1000, 13)
+    expect(repeats).toBeGreaterThan(0)
+    expect(repeats).toBeLessThan(150) // plain random would repeat ~250 times in 1000 rounds
+  })
+
+  it('evens out spy turns over a long night', () => {
+    for (const [n, spies] of [[3, 1], [5, 1], [6, 2], [12, 5]]) {
+      const { counts } = simulate(n, spies, 300, n * 7)
+      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(3)
     }
   })
 
-  it('repeats a spy only when there are not enough other players', () => {
-    const players = makePlayers(3)
-    const spies = pickSpies(players, 2, seeded(3), ['p1', 'p2'])
-    expect(spies).toHaveLength(2)
-    expect(spies).toContain('p3')
-  })
-
-  it('ignores last spies who have left the table', () => {
-    const spies = pickSpies(makePlayers(4), 1, seeded(4), ['gone'])
-    expect(spies).toHaveLength(1)
-    expect(makePlayers(4).map((p) => p.id)).toContain(spies[0])
-  })
-
-  it('offline: the next round (even after going back to setup) has a different spy', () => {
+  it('offline: records spies each round and keeps them after going back to setup', () => {
     let s = withPlayers(4)
-    const rng = seeded(21)
-    let last: string[] = []
-    for (let i = 0; i < 30; i++) {
-      s = reducer(s, { type: 'startRound', rng })
-      expect(s.round!.spyIds.some((id) => last.includes(id))).toBe(false)
-      expect(s.lastSpies).toEqual(s.round!.spyIds)
-      last = s.round!.spyIds
-      s = reducer(s, { type: 'backToSetup' })
-    }
+    s = reducer(s, { type: 'startRound', rng: seeded(21) })
+    const first = s.round!.spyIds
+    s = reducer(s, { type: 'backToSetup' })
+    expect(s.spyHistory!.last).toEqual(first)
+    s = reducer(s, { type: 'startRound', rng: seeded(22) })
+    const total = Object.values(s.spyHistory!.counts).reduce((a, b) => a + b, 0)
+    expect(total).toBe(2)
+    expect(s.spyHistory!.last).toEqual(s.round!.spyIds)
   })
 
-  it('offline: saves without the field still deal', () => {
-    const s = reducer({ ...withPlayers(3), lastSpies: undefined }, { type: 'startRound', rng: seeded(1) })
+  it('offline: resetting scores evens out spy turns again but remembers the last spy', () => {
+    let s = reducer(withPlayers(4), { type: 'startRound', rng: seeded(3) })
+    s = reducer(s, { type: 'resetScores' })
+    expect(s.spyHistory).toEqual({ last: s.round!.spyIds, counts: {} })
+  })
+
+  it('offline: saves without spy history still deal', () => {
+    const s = reducer({ ...withPlayers(3), spyHistory: undefined }, { type: 'startRound', rng: seeded(1) })
     expect(s.round!.spyIds).toHaveLength(1)
+    expect(s.spyHistory!.counts[s.round!.spyIds[0]]).toBe(1)
   })
 })
