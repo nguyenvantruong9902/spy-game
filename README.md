@@ -23,7 +23,7 @@ pnpm build
 - `src/game/` — pure game logic (`engine.ts`), state transitions (`reducer.ts`), React hook (`useGame.ts`: players/scores/settings in the browser, played words per room on the server), room codes (`rooms.ts`, `roomApi.ts`), tests
 - `src/online/` — online play: join screen, WebSocket hook (`useRoom.ts`, reconnects by itself), message types shared with the server (`protocol.ts`), and the per-phone screens
 - `worker/` — Cloudflare Worker: one Durable Object per room (`room.ts`) running the online game (`onlineGame.ts`, pure rules + tests); the played-words API (`api.ts`) storing words in D1 (`store.ts`); serving the game
-- `src/data/packs/` — the word bank: one folder per type (places, food, jobs, animals, objects, sports, daily, nature, people; 3,000 words), each with several 100-word packs (`pack-1.ts`, `pack-2.ts`…) in Vietnamese + English, arranged in pairs of near-meaning words: the same kind of thing with one clear difference (Đi làm / Đi học), never just the same topic (Đi làm / Đổ xăng) or the same thing twice. Each round picks a random unused word from all packs; the spy gets the other word of its pair. Words already played are skipped until the bank runs out. To add a pack, create e.g. `places/pack-4.ts` and list it in `packs/index.ts`
+- `src/data/packs/` — the word bank: one folder per type (places, food, jobs, animals, objects, sports, daily, nature, people, transport, fashion, health, tech, arts, culture; 5,000 words), each with several 100-word packs (`pack-1.ts`, `pack-2.ts`…) in Vietnamese + English, arranged in pairs of near-meaning words: the same kind of thing with one clear difference (Đi làm / Đi học), never just the same topic (Đi làm / Đổ xăng) or the same thing twice. Each round picks a random unused word from all packs; the spy gets the other word of its pair. Words already played are skipped until the bank runs out. To add a pack, create e.g. `places/pack-5.ts` (50 pairs, no word already in another pack) and list it in `packs/index.ts`
 - `src/i18n/strings.ts` — all UI text, Vietnamese and English
 - `src/screens/` — Setup → Reveal → Discuss → Vote → Out (role shown, back to Discuss) … → Results
 
@@ -56,7 +56,7 @@ pnpm exec wrangler secret put TURN_KEY_API_TOKEN   # the "API Token"
 The server turns them into short-lived relay passwords for players in a room only (`worker/voice.ts`); the key never reaches the browser.
 
 **Test mode (bots):** to try a whole online game alone, set `TEST_MODE=true`. The host then sees **🤖 Thêm bot** in the lobby; bots see their word and vote for a random player by themselves (the host still marks who has spoken and opens the vote).
-Rooms in test mode deal only the 8 words in `src/data/packs/test.ts` (never the real packs), so the list runs out after a few rounds and starts over.
+Rooms in test mode deal only the 6 words in `src/data/packs/test.ts` (never the real packs), so the list runs out after a few rounds and starts over.
 
 - Local: `.dev.vars` (copy `.dev.vars.example`; not committed), then restart `pnpm dev`.
 - Deployed: `"vars": { "TEST_MODE": "true" }` in `wrangler.jsonc`, then deploy. Leave it `"false"` for real games.
