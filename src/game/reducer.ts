@@ -67,11 +67,12 @@ export function reducer(state: GameState, action: Action): GameState {
       // Skip words already played; once (nearly) everything is used, start a fresh cycle.
       let used = new Set(state.usedWords)
       if (availableWords(PACKS, used).length === 0) used = new Set()
-      const next = startRound(state.players, state.settings, PACKS, action.rng, used)
+      const next = startRound(state.players, state.settings, PACKS, action.rng, used, state.lastSpies)
       return {
         ...state,
         phase: 'reveal',
         round: next,
+        lastSpies: next.spyIds,
         usedWords: [...used, wordKey(next.packId, next.word), wordKey(next.packId, next.spyWord)],
       }
     }

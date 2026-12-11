@@ -456,3 +456,26 @@ describe('vote reveal', () => {
     expect(g.ballots).toHaveLength(1)
   })
 })
+
+describe('spy rotation', () => {
+  it('deals a different spy each round, also after going back to the lobby', () => {
+    let g = lobby(4)
+    let last: string[] = []
+    for (let i = 0; i < 10; i++) {
+      const out = applyMessage(g, { type: 'start' }, { from: 'player-1', now: 1_000, online: new Set(), used: [], rng: seeded(i) })
+      if (!out.ok) throw new Error(out.error)
+      g = out.game
+      expect(g.round!.spyIds.some((id) => last.includes(id))).toBe(false)
+      last = g.round!.spyIds
+      g = send(g, 'player-1', { type: 'toLobby' }).game
+      expect(g.lastSpies).toEqual(last)
+    }
+  })
+
+  it('rooms saved without the field still deal, and never show last spies to phones', () => {
+    const old: OnlineGame = { ...lobby(3), lastSpies: undefined }
+    const g = send(old, 'player-1', { type: 'start' }).game
+    expect(g.lastSpies).toEqual(g.round!.spyIds)
+    expect(JSON.stringify(viewFor(g, 'player-2', new Set()))).not.toContain('lastSpies')
+  })
+})

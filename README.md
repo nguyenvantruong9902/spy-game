@@ -3,6 +3,7 @@
 A social deduction party game for 3–12 players: **online**, where each friend plays on their own phone, or **pass-and-play** on one phone.
 Agents all get the same word; the spy gets a word close in meaning (Phở vs. Bún bò Huế) and doesn't know they're the spy.
 Describe your word without saying it and vote players out one at a time. Agents win by removing every spy; spies win once agents are no more than spies.
+The spy changes every round: last round's spies are only dealt the spy word again when there aren't enough other players.
 
 Vietnamese by default, with an English switch (VI/EN) on the setup screen.
 

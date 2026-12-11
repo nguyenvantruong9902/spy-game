@@ -52,6 +52,8 @@ export interface OnlineGame {
    * phone has already played (offline or in earlier rooms) don't come up again. null: the room code.
    */
   wordsList: string | null
+  /** Last round's spies, kept so the next round picks someone else (missing in older rooms). */
+  lastSpies?: string[]
 }
 
 /** A played-words list code as phones make them (see src/game/rooms.ts): 4–8 capitals/digits. */
@@ -130,12 +132,12 @@ function deal(game: OnlineGame, ctx: Context): Outcome {
     used = used.filter((key) => !packs.some((p) => key.startsWith(`${p.id}/`)))
   }
   const settings = { ...DEFAULT_SETTINGS, ...game.settings, roomCode: game.code }
-  const round = startRound(game.players, settings, packs, ctx.rng, new Set(used))
+  const round = startRound(game.players, settings, packs, ctx.rng, new Set(used), game.lastSpies)
   used = [...used, wordKey(round.packId, round.word), wordKey(round.packId, round.spyWord)]
   return {
     ok: true,
     used,
-    game: { ...game, phase: 'reveal', round, seen: [], spoken: [], votes: {}, tie: null, reveal: null, ballots: [] },
+    game: { ...game, phase: 'reveal', round, lastSpies: round.spyIds, seen: [], spoken: [], votes: {}, tie: null, reveal: null, ballots: [] },
   }
 }
 

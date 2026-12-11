@@ -96,6 +96,7 @@ export function startRound(
   packs: readonly WordPack[],
   rng: Rng = Math.random,
   used: ReadonlySet<string> = new Set(),
+  lastSpies: readonly string[] = [],
 ): Round {
   if (!canStart(players)) {
     throw new Error(`Need ${MIN_PLAYERS}-${MAX_PLAYERS} players`)
@@ -107,9 +108,7 @@ export function startRound(
   const spyWord = freeMates[Math.floor(rng() * freeMates.length)]
 
   const spyCount = Math.min(Math.max(1, settings.spyCount), maxSpies(players.length))
-  const spyIds = shuffle(players, rng)
-    .slice(0, spyCount)
-    .map((p) => p.id)
+  const spyIds = pickSpies(players, spyCount, rng, lastSpies)
 
   return {
     packId: pack.id,
@@ -125,6 +124,22 @@ export function startRound(
     winner: null,
     reason: null,
   }
+}
+
+/**
+ * Picks the spies, avoiding last round's spies: they're only chosen again when there
+ * aren't enough other players to fill every spy seat.
+ */
+export function pickSpies(
+  players: readonly Player[],
+  spyCount: number,
+  rng: Rng = Math.random,
+  lastSpies: readonly string[] = [],
+): string[] {
+  const wasSpy = new Set(lastSpies)
+  const fresh = shuffle(players.filter((p) => !wasSpy.has(p.id)), rng)
+  const repeat = shuffle(players.filter((p) => wasSpy.has(p.id)), rng)
+  return [...fresh, ...repeat].slice(0, spyCount).map((p) => p.id)
 }
 
 export function isSpy(round: Round, playerId: string): boolean {

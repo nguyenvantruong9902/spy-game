@@ -9,6 +9,7 @@ import {
   eliminate,
   maxSpies,
   pauseTimer,
+  pickSpies,
   pickWord,
   remainingMs,
   reshuffleOrder,
@@ -572,5 +573,56 @@ describe('secret vote (one phone, passed round)', () => {
     s = reducer(s, { type: 'backToDiscussion' })
     expect(s.phase).toBe('discuss')
     expect(s.round!.votes).toEqual({})
+  })
+})
+
+describe('spy rotation', () => {
+  const withPlayers = (n: number): GameState =>
+    makePlayers(n).reduce<GameState>(
+      (s, p) => reducer(s, { type: 'addPlayer', name: p.name, id: p.id }),
+      initialState,
+    )
+
+  it('never picks last round’s spy again while others can take the seat', () => {
+    const players = makePlayers(5)
+    const rng = seeded(11)
+    let last: string[] = []
+    for (let i = 0; i < 200; i++) {
+      const spies = pickSpies(players, 2, rng, last)
+      expect(spies).toHaveLength(2)
+      expect(spies.filter((id) => last.includes(id))).toEqual([])
+      last = spies
+    }
+  })
+
+  it('repeats a spy only when there are not enough other players', () => {
+    const players = makePlayers(3)
+    const spies = pickSpies(players, 2, seeded(3), ['p1', 'p2'])
+    expect(spies).toHaveLength(2)
+    expect(spies).toContain('p3')
+  })
+
+  it('ignores last spies who have left the table', () => {
+    const spies = pickSpies(makePlayers(4), 1, seeded(4), ['gone'])
+    expect(spies).toHaveLength(1)
+    expect(makePlayers(4).map((p) => p.id)).toContain(spies[0])
+  })
+
+  it('offline: the next round (even after going back to setup) has a different spy', () => {
+    let s = withPlayers(4)
+    const rng = seeded(21)
+    let last: string[] = []
+    for (let i = 0; i < 30; i++) {
+      s = reducer(s, { type: 'startRound', rng })
+      expect(s.round!.spyIds.some((id) => last.includes(id))).toBe(false)
+      expect(s.lastSpies).toEqual(s.round!.spyIds)
+      last = s.round!.spyIds
+      s = reducer(s, { type: 'backToSetup' })
+    }
+  })
+
+  it('offline: saves without the field still deal', () => {
+    const s = reducer({ ...withPlayers(3), lastSpies: undefined }, { type: 'startRound', rng: seeded(1) })
+    expect(s.round!.spyIds).toHaveLength(1)
   })
 })

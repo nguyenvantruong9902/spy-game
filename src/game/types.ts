@@ -111,6 +111,8 @@ export interface GameState {
   round: Round | null
   /** Words already dealt in this room (agents' and spy's), as wordKey(packId, wordId). Skipped until all are used. */
   usedWords: string[]
+  /** Last round's spies, kept so the next round picks someone else (missing in older saves). */
+  lastSpies?: string[]
 }
 
 /** Returns a float in [0, 1). Injected so the engine stays deterministic in tests. */
