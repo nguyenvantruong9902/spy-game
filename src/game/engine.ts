@@ -185,6 +185,14 @@ export function isSpy(round: Round, playerId: string): boolean {
   return round.spyIds.includes(playerId)
 }
 
+/**
+ * Whether the round's words can still be swapped for new ones (someone already knows them, e.g.
+ * from another game): while words are being looked at or described, before anyone is voted out.
+ */
+export function canDealNewWords(phase: string, round: Round | null): round is Round {
+  return round !== null && (phase === 'reveal' || phase === 'discuss') && round.eliminations.length === 0
+}
+
 /** A new random speaking order, different from the current one whenever possible. */
 export function reshuffleOrder(round: Round, rng: Rng = Math.random): Round {
   const current = round.speakOrder

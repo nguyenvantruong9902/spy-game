@@ -478,3 +478,28 @@ describe('spy rotation', () => {
     }
   })
 })
+
+describe('new words (someone already knows them)', () => {
+  it('host deals new unplayed words before any vote; the old ones stay played', () => {
+    const first = send(lobby(4), 'player-1', { type: 'start' })
+    const old = first.game.round!
+    const out = send(discussing(4), 'player-1', { type: 'newWords' }, [], first.used)
+    expect(out.game.phase).toBe('reveal')
+    expect(out.game.seen).toEqual([])
+    expect(out.used).toEqual(expect.arrayContaining(first.used!))
+    expect(out.game.round!.word).not.toBe(old.word)
+    // Only the new deal counts as a spy turn.
+    expect(Object.values(out.game.spyHistory!.counts).reduce((a, b) => a + b, 0)).toBe(1)
+    for (const id of ids(4)) {
+      expect(JSON.stringify(viewFor(out.game, id, new Set()))).not.toContain('spyHistory')
+    }
+  })
+
+  it('only the host, and not after voting starts', () => {
+    const g = discussing(4)
+    expect(error(g, 'player-2', { type: 'newWords' })).toBe('not-allowed')
+    const voting = send(g, 'player-1', { type: 'toVote' }).game
+    expect(error(voting, 'player-1', { type: 'newWords' })).toBe('not-allowed')
+    expect(parseClientMsg({ type: 'newWords' })).toEqual({ type: 'newWords' })
+  })
+})

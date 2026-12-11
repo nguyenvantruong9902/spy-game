@@ -4,6 +4,7 @@ import { alivePlayers, isSpy, remainingMs } from '../game/engine'
 import type { Action } from '../game/reducer'
 import type { GameState, Round } from '../game/types'
 import { STRINGS } from '../i18n/strings'
+import { NewWordsButton } from './NewWordsButton'
 
 interface Props {
   state: GameState
@@ -143,6 +144,7 @@ export function Discuss({ state, round, dispatch }: Props) {
         >
           {timeUp ? t.voteNow : t.voteEarly}
         </button>
+        <NewWordsButton state={state} dispatch={dispatch} />
       </div>
     </div>
   )

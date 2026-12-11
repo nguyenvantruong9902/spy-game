@@ -4,6 +4,7 @@ import { wordName } from '../data/packs'
 import { isSpy } from '../game/engine'
 import type { Action } from '../game/reducer'
 import type { GameState, Round } from '../game/types'
+import { NewWordsButton } from './NewWordsButton'
 import { STRINGS } from '../i18n/strings'
 
 interface Props {
@@ -14,8 +15,8 @@ interface Props {
 
 export function Reveal({ state, round, dispatch }: Props) {
   const player = state.players[round.revealIndex]
-  // Remount per player so the card always starts hidden.
-  return <RevealCard key={player.id} state={state} round={round} dispatch={dispatch} />
+  // Remount per player (and when new words are dealt) so the card always starts hidden.
+  return <RevealCard key={`${round.packId}/${round.word}/${player.id}`} state={state} round={round} dispatch={dispatch} />
 }
 
 function RevealCard({ state, round, dispatch }: Props) {
@@ -64,6 +65,7 @@ function RevealCard({ state, round, dispatch }: Props) {
             {last ? t.hideLast : t.hidePass(next.name)}
           </button>
         )}
+        <NewWordsButton state={state} dispatch={dispatch} />
       </div>
     </div>
   )

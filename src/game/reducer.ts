@@ -3,6 +3,7 @@ import {
   alivePlayers,
   applyScores,
   availableWords,
+  canDealNewWords,
   canStart,
   createPlayer,
   eliminate,
@@ -18,7 +19,7 @@ import {
   wordKey,
 } from './engine'
 import { ballotsFromTally, seededShuffle } from './reveal'
-import type { Ballot, GameState, Player, Rng, Round, Settings } from './types'
+import type { Ballot, GameState, Player, Rng, Round, Settings, SpyHistory } from './types'
 
 export type Action =
   | { type: 'addPlayer'; name: string; id?: string }
@@ -26,6 +27,8 @@ export type Action =
   | { type: 'updateSettings'; settings: Partial<Settings> }
   | { type: 'resetScores' }
   | { type: 'startRound'; rng?: Rng }
+  /** Someone already knows the words: cancel the round before any vote and deal new ones. */
+  | { type: 'newWords'; rng?: Rng }
   | { type: 'resetUsedWords' }
   | { type: 'syncUsedWords'; room: string; file: string[]; lastSynced: string[] | null }
   | { type: 'setRoom'; code: string }
@@ -68,20 +71,12 @@ export function reducer(state: GameState, action: Action): GameState {
         players: state.players.map((p) => ({ ...p, score: 0 })),
         spyHistory: state.spyHistory && { last: state.spyHistory.last, counts: {} },
       }
-    case 'startRound': {
-      if (!canStart(state.players)) return state
-      // Skip words already played; once (nearly) everything is used, start a fresh cycle.
-      let used = new Set(state.usedWords)
-      if (availableWords(PACKS, used).length === 0) used = new Set()
-      const next = startRound(state.players, state.settings, PACKS, action.rng, used, state.spyHistory)
-      return {
-        ...state,
-        phase: 'reveal',
-        round: next,
-        spyHistory: recordSpies(state.spyHistory, next.spyIds, state.players.map((p) => p.id)),
-        usedWords: [...used, wordKey(next.packId, next.word), wordKey(next.packId, next.spyWord)],
-      }
-    }
+    case 'startRound':
+      return deal(state, state.spyHistory, action.rng)
+    case 'newWords':
+      // Cancel the round (no points) and deal again: its words stay played, its spy pick is undone.
+      if (!canDealNewWords(state.phase, round)) return state
+      return deal(state, round.spyHistoryBefore, action.rng)
     case 'resetUsedWords':
       return { ...state, usedWords: [] }
     case 'syncUsedWords': {
@@ -165,6 +160,22 @@ export function reducer(state: GameState, action: Action): GameState {
     }
     case 'backToSetup':
       return { ...state, phase: 'setup', round: null }
+  }
+}
+
+/** Deals a new round with words not played yet, picking spies from `spyHistory`. */
+function deal(state: GameState, spyHistory: SpyHistory | undefined, rng?: Rng): GameState {
+  if (!canStart(state.players)) return state
+  // Skip words already played; once (nearly) everything is used, start a fresh cycle.
+  let used = new Set(state.usedWords)
+  if (availableWords(PACKS, used).length === 0) used = new Set()
+  const next = startRound(state.players, state.settings, PACKS, rng, used, spyHistory)
+  return {
+    ...state,
+    phase: 'reveal',
+    round: { ...next, spyHistoryBefore: spyHistory },
+    spyHistory: recordSpies(spyHistory, next.spyIds, state.players.map((p) => p.id)),
+    usedWords: [...used, wordKey(next.packId, next.word), wordKey(next.packId, next.spyWord)],
   }
 }
 

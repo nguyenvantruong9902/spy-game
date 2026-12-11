@@ -8,6 +8,7 @@ import {
   alivePlayers,
   applyScores,
   availableWords,
+  canDealNewWords,
   DEFAULT_SETTINGS,
   eliminate,
   isSpy,
@@ -123,7 +124,8 @@ function cleanName(raw: unknown): string | null {
   return name.length > 0 && name.length <= MAX_NAME_LENGTH ? name : null
 }
 
-function deal(game: OnlineGame, ctx: Context): Outcome {
+/** Deals a new round to everyone in the room, picking spies from `spyHistory`. */
+function deal(game: OnlineGame, ctx: Context, spyHistory: SpyHistory | undefined): Outcome {
   if (game.players.length < MIN_PLAYERS) return fail('not-allowed')
   // Test mode deals only from the small test pack, never the real word bank.
   const packs = ctx.testMode ? [TEST_PACK] : PACKS
@@ -133,12 +135,13 @@ function deal(game: OnlineGame, ctx: Context): Outcome {
     used = used.filter((key) => !packs.some((p) => key.startsWith(`${p.id}/`)))
   }
   const settings = { ...DEFAULT_SETTINGS, ...game.settings, roomCode: game.code }
-  const round = startRound(game.players, settings, packs, ctx.rng, new Set(used), game.spyHistory)
+  const dealt = startRound(game.players, settings, packs, ctx.rng, new Set(used), spyHistory)
+  const round = { ...dealt, spyHistoryBefore: spyHistory }
   used = [...used, wordKey(round.packId, round.word), wordKey(round.packId, round.spyWord)]
   return {
     ok: true,
     used,
-    game: { ...game, phase: 'reveal', round, spyHistory: recordSpies(game.spyHistory, round.spyIds, game.players.map((p) => p.id)), seen: [], spoken: [], votes: {}, tie: null, reveal: null, ballots: [] },
+    game: { ...game, phase: 'reveal', round, spyHistory: recordSpies(spyHistory, round.spyIds, game.players.map((p) => p.id)), seen: [], spoken: [], votes: {}, tie: null, reveal: null, ballots: [] },
   }
 }
 
@@ -241,7 +244,12 @@ export function applyMessage(game: OnlineGame, msg: ClientMsg, ctx: Context): Ou
       })
     case 'start':
       return hostOnly(() =>
-        game.phase === 'lobby' || game.phase === 'results' ? deal(game, ctx) : fail('not-allowed'),
+        game.phase === 'lobby' || game.phase === 'results' ? deal(game, ctx, game.spyHistory) : fail('not-allowed'),
+      )
+    case 'newWords':
+      // Cancel the round (no points) and deal again: its words stay played, its spy pick is undone.
+      return hostOnly(() =>
+        canDealNewWords(game.phase, round) ? deal(game, ctx, round.spyHistoryBefore) : fail('not-allowed'),
       )
     case 'seen': {
       if (game.phase !== 'reveal' || !round || !round.speakOrder.includes(from)) return fail('not-allowed')
@@ -444,6 +452,7 @@ export function parseClientMsg(raw: unknown): ClientMsg | null {
       return m.target === null || str(m.target) ? { type: 'vote', target: m.target as string | null } : null
     case 'addBot':
     case 'start':
+    case 'newWords':
     case 'seen':
     case 'startDiscuss':
     case 'shuffle':

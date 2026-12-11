@@ -665,3 +665,43 @@ describe('spy rotation', () => {
     expect(s.spyHistory!.counts[s.round!.spyIds[0]]).toBe(1)
   })
 })
+
+describe('new words (someone already knows them)', () => {
+  const withPlayers = (n: number): GameState =>
+    makePlayers(n).reduce<GameState>(
+      (s, p) => reducer(s, { type: 'addPlayer', name: p.name, id: p.id }),
+      initialState,
+    )
+
+  it('cancels the round and deals unplayed words, undoing its spy pick', () => {
+    let s = reducer(withPlayers(4), { type: 'startRound', rng: seeded(4) })
+    s = reducer(s, { type: 'nextReveal' })
+    const old = s.round!
+    s = reducer(s, { type: 'newWords', rng: seeded(9) })
+    expect(s.phase).toBe('reveal')
+    expect(s.round!.revealIndex).toBe(0)
+    // The known words stay played, so they don't come back.
+    const oldKeys = [wordKey(old.packId, old.word), wordKey(old.packId, old.spyWord)]
+    const newKeys = [wordKey(s.round!.packId, s.round!.word), wordKey(s.round!.packId, s.round!.spyWord)]
+    expect(s.usedWords).toEqual(expect.arrayContaining([...oldKeys, ...newKeys]))
+    expect(newKeys.some((k) => oldKeys.includes(k))).toBe(false)
+    // Spy turns count only the new deal; nobody scores.
+    expect(s.round!.spyHistoryBefore).toEqual(old.spyHistoryBefore)
+    expect(Object.values(s.spyHistory!.counts).reduce((a, b) => a + b, 0)).toBe(1)
+    expect(s.spyHistory!.last).toEqual(s.round!.spyIds)
+    expect(s.players.every((p) => p.score === 0)).toBe(true)
+  })
+
+  it('works while describing, but not once someone is voted out', () => {
+    let s = reducer(withPlayers(4), { type: 'startRound', rng: seeded(4) })
+    for (let i = 0; i < 4; i++) s = reducer(s, { type: 'nextReveal' })
+    expect(s.phase).toBe('discuss')
+    expect(reducer(s, { type: 'newWords', rng: seeded(1) }).phase).toBe('reveal')
+    s = reducer(s, { type: 'goToVote', now: 0 })
+    expect(reducer(s, { type: 'newWords' })).toBe(s)
+    const agent = s.players.find((p) => !s.round!.spyIds.includes(p.id))!
+    s = reducer(s, { type: 'backToDiscussion' })
+    s = { ...s, round: { ...s.round!, eliminations: [{ id: agent.id, votes: 3 }] } }
+    expect(reducer(s, { type: 'newWords' })).toBe(s)
+  })
+})

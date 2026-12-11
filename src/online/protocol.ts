@@ -17,6 +17,7 @@ export type ClientMsg =
   | { type: 'removeOffline'; id: string } // host, during a round: take an offline player out of it
   | { type: 'addBot' } // host, lobby, only when the server runs with TEST_MODE=true
   | { type: 'start' } // host: lobby or results → new round
+  | { type: 'newWords' } // host, before any vote: cancel the round and deal new words (someone knew them)
   | { type: 'seen' } // I've seen my word
   | { type: 'startDiscuss' } // host: stop waiting for everyone to see their word
   | { type: 'spoke'; id: string } // toggle "has described" for a player

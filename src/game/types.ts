@@ -100,6 +100,8 @@ export interface Round {
   votes?: Record<string, string>
   /** Every counted secret vote this round, ties included, in order (shown at the end). */
   ballots?: Ballot[][]
+  /** Spy history before this round was dealt, so dealing new words can undo this round's spy pick. */
+  spyHistoryBefore?: SpyHistory
   /** The latest count, played as a show from `at` (after a tie the round stays in the vote). */
   reveal?: (RevealShow & { at: number }) | null
 }

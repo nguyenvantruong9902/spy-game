@@ -221,6 +221,7 @@ export function RevealScreen(props: ScreenProps) {
             {t.startDiscussNow}
           </button>
         )}
+        <NewWordsButton {...props} />
       </div>
     </div>
   )
@@ -337,8 +338,20 @@ export function DiscussScreen(props: ScreenProps) {
         ) : (
           <p className="waiting">{t.hostOpensVote}</p>
         )}
+        <NewWordsButton {...props} />
       </div>
     </div>
+  )
+}
+
+/** Host, before any vote: someone already knows the words, so cancel the round and deal new ones. */
+function NewWordsButton({ view, t, send }: ScreenProps) {
+  const { isHost, round } = useRoomInfo(view)
+  if (!isHost || !round || round.eliminations.length > 0) return null
+  return (
+    <button className="link" onClick={() => confirm(t.newWordsConfirm) && send({ type: 'newWords' })}>
+      {t.newWords}
+    </button>
   )
 }
 

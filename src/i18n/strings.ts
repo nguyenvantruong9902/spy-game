@@ -219,6 +219,9 @@ const vi = {
 
   quitConfirm: 'Kết thúc ván này và quay về màn hình cài đặt? Điểm vẫn được giữ.',
   endRound: 'Kết thúc ván',
+  newWords: '🔄 Đã biết từ này? Đổi từ mới',
+  newWordsConfirm:
+    'Có người đã biết từ này? Huỷ ván này (không tính điểm) và chia từ mới. Mọi người sẽ xem lại từ của mình.',
 }
 
 export type Strings = typeof vi
@@ -434,6 +437,9 @@ const en: Strings = {
 
   quitConfirm: 'End this round and go back to setup? Scores are kept.',
   endRound: 'End round',
+  newWords: '🔄 Know these words? Deal new ones',
+  newWordsConfirm:
+    'Someone already knows these words? Cancel this round (no points) and deal new words. Everyone looks at their word again.',
 }
 
 export const STRINGS: Record<Lang, Strings> = { vi, en }

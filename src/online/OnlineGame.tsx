@@ -110,7 +110,8 @@ export function OnlineGame({ session, lang, onExit }: Props) {
 
   let screen
   if (phase === 'lobby') screen = <LobbyScreen {...props} />
-  else if (phase === 'reveal') screen = <RevealScreen {...props} />
+  // Remount when new words are dealt, so the card starts hidden again.
+  else if (phase === 'reveal') screen = <RevealScreen key={`${view.round?.packId}/${view.round?.myWord}`} {...props} />
   else if (phase === 'discuss') screen = <DiscussScreen {...props} />
   // Someone was voted out: the vote stays behind a popup until the host continues.
   else if (phase === 'vote' || phase === 'out') screen = <VoteScreen {...props} />
