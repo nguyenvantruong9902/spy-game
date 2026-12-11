@@ -324,6 +324,9 @@ describe('vote counts', () => {
   })
 })
 
+/** Packs whose groups have been reviewed so every word pairs well with every other word in its group. */
+const REVIEWED_PACKS = ['daily-1']
+
 describe('word packs', () => {
   it('have unique pack ids', () => {
     const ids = PACKS.map((p) => p.id)
@@ -348,6 +351,14 @@ describe('word packs', () => {
       for (const w of pack.words) sizes.set(w.group, (sizes.get(w.group) ?? 0) + 1)
       const lonely = pack.words.filter((w) => sizes.get(w.group)! < 2).map((w) => w.id)
       expect(lonely).toEqual([])
+    })
+
+    // Packs rewritten so every pair in a group is a good spy pair keep groups small.
+    // Add each pack here once it has been reviewed.
+    it.runIf(REVIEWED_PACKS.includes(pack.id))('keeps groups to 2–4 words', () => {
+      const sizes = new Map<number, number>()
+      for (const w of pack.words) sizes.set(w.group, (sizes.get(w.group) ?? 0) + 1)
+      expect([...sizes.values()].filter((n) => n > 4)).toEqual([])
     })
 
     it('has text in every language', () => {
