@@ -2,28 +2,70 @@ import { definePack } from '../define'
 
 // Plants and flowers. Each inner list is a group close in meaning:
 // agents get one of them, the spy gets another from the same group.
+// Every group is a pair: the same kind of thing with one clear difference (Hoa sen / Hoa súng),
+// never just the same topic (Hoa hồng / Gai) and never the same thing twice.
 export default definePack('nature-2', [
-  [['Hoa sen', 'Lotus'], ['Hoa súng', 'Water lily'], ['Hoa đào', 'Peach blossom'], ['Hoa mai', 'Apricot blossom']],
-  [['Hoa hồng', 'Rose'], ['Hoa hướng dương', 'Sunflower'], ['Hoa cúc', 'Daisy'], ['Hoa tulip', 'Tulip'], ['Hoa lan', 'Orchid']],
-  [['Hoa phượng', 'Flame tree'], ['Hoa ban', 'Bauhinia'], ['Hoa anh đào', 'Cherry blossom'], ['Hoa giấy', 'Bougainvillea']],
-  [['Cây tre', 'Bamboo'], ['Cây dừa', 'Coconut palm'], ['Cây đa', 'Banyan tree'], ['Cây thông', 'Pine tree'], ['Cây bàng', 'Tropical almond tree']],
-  [['Xương rồng', 'Cactus'], ['Cây lưỡi hổ', 'Snake plant'], ['Cây kim tiền', 'ZZ plant'], ['Sen đá', 'Succulent']],
-  [['Cỏ', 'Grass'], ['Rêu', 'Moss'], ['Dương xỉ', 'Fern'], ['Bèo', 'Duckweed'], ['Lau sậy', 'Reeds']],
-  [['Lá vàng', 'Autumn leaves'], ['Hạt giống', 'Seed'], ['Mầm cây', 'Sprout'], ['Rễ cây', 'Root'], ['Nấm rừng', 'Wild mushroom']],
-  [['Hoa vạn thọ', 'Marigold'], ['Hoa lay ơn', 'Gladiolus'], ['Hoa thược dược', 'Dahlia'], ['Hoa đồng tiền', 'Gerbera']],
-  [['Hoa nhài', 'Jasmine'], ['Hoa sữa', 'Milkwood flower'], ['Hoa ngọc lan', 'Champak'], ['Hoa oải hương', 'Lavender'], ['Hoa quỳnh', 'Queen of the night']],
-  [['Hoa dại', 'Wildflower'], ['Bồ công anh', 'Dandelion'], ['Cây xấu hổ', 'Mimosa'], ['Hoa mười giờ', 'Moss rose']],
-  [['Cây sồi', 'Oak tree'], ['Cây phong', 'Maple tree'], ['Cây bạch đàn', 'Eucalyptus'], ['Cây liễu', 'Willow'], ['Cây bao báp', 'Baobab']],
-  [['Cây chuối', 'Banana tree'], ['Cây cau', 'Areca palm'], ['Cây thốt nốt', 'Sugar palm'], ['Cây cọ', 'Fan palm']],
-  [['Cây xoài', 'Mango tree'], ['Cây mít', 'Jackfruit tree'], ['Cây vải', 'Lychee tree'], ['Cây ổi', 'Guava tree']],
-  [['Cây lúa', 'Rice plant'], ['Cây ngô', 'Corn plant'], ['Cây mía', 'Sugarcane'], ['Cây sắn', 'Cassava']],
-  [['Cây cà phê', 'Coffee plant'], ['Cây chè', 'Tea plant'], ['Cây cao su', 'Rubber tree'], ['Cây điều', 'Cashew tree'], ['Cây hồ tiêu', 'Pepper vine']],
-  [['Cây trầu không', 'Betel plant'], ['Hoa thiên lý', 'Tonkin jasmine'], ['Hoa bìm bìm', 'Morning glory'], ['Cây nho', 'Grapevine'], ['Cây thường xuân', 'Ivy']],
-  [['Rong biển', 'Seaweed'], ['Tảo', 'Algae'], ['Lục bình', 'Water hyacinth'], ['Cây đước', 'Mangrove tree']],
-  [['Cây trầu bà', 'Pothos'], ['Cây kim ngân', 'Money tree'], ['Cây phát tài', 'Lucky bamboo'], ['Cây lan ý', 'Peace lily']],
-  [['Nhân sâm', 'Ginseng'], ['Cây nha đam', 'Aloe vera'], ['Ngải cứu', 'Mugwort'], ['Tía tô', 'Perilla'], ['Bạc hà', 'Mint']],
-  [['Cây bắt ruồi', 'Venus flytrap'], ['Cây nắp ấm', 'Pitcher plant'], ['Hoa xác thối', 'Corpse flower'], ['Cây tầm gửi', 'Mistletoe']],
-  [['Cành cây', 'Branch'], ['Thân cây', 'Tree trunk'], ['Gai', 'Thorn'], ['Phấn hoa', 'Pollen'], ['Cánh hoa', 'Petal']],
-  [['Gốc cây', 'Tree stump'], ['Khúc gỗ', 'Log'], ['Quả thông', 'Pine cone']],
-  [['Cây quất', 'Kumquat tree'], ['Hoa thủy tiên', 'Daffodil'], ['Lan hồ điệp', 'Moth orchid']],
+  // Flowers
+  [['Hoa sen', 'Lotus'], ['Hoa súng', 'Water lily']],
+  [['Hoa đào', 'Peach blossom'], ['Hoa anh đào', 'Cherry blossom']],
+  [['Hoa mai', 'Apricot blossom'], ['Cây quất', 'Kumquat tree']],
+  [['Lan hồ điệp', 'Moth orchid'], ['Hoa thủy tiên', 'Daffodil']],
+  [['Hoa phượng', 'Flame tree'], ['Hoa ban', 'Bauhinia']],
+  [['Hoa hồng', 'Rose'], ['Hoa lan', 'Orchid']],
+  [['Hoa tulip', 'Tulip'], ['Hoa loa kèn', 'Easter lily']],
+  [['Hoa cúc', 'Daisy'], ['Hoa hướng dương', 'Sunflower']],
+  [['Hoa vạn thọ', 'Marigold'], ['Hoa đồng tiền', 'Gerbera']],
+  [['Hoa lay ơn', 'Gladiolus'], ['Hoa thược dược', 'Dahlia']],
+  [['Hoa nhài', 'Jasmine'], ['Hoa oải hương', 'Lavender']],
+  [['Hoa sữa', 'Milkwood flower'], ['Hoa ngọc lan', 'Champak']],
+  [['Hoa quỳnh', 'Queen of the night'], ['Hoa xác thối', 'Corpse flower']],
+  [['Hoa dại', 'Wildflower'], ['Bồ công anh', 'Dandelion']],
+  [['Hoa mười giờ', 'Moss rose'], ['Hoa giấy', 'Bougainvillea']],
+
+  // Vines and climbers
+  [['Hoa thiên lý', 'Tonkin jasmine'], ['Hoa bìm bìm', 'Morning glory']],
+  [['Cây nho', 'Grapevine'], ['Cây thường xuân', 'Ivy']],
+  [['Cây trầu không', 'Betel plant'], ['Cây hồ tiêu', 'Pepper vine']],
+  [['Cây tầm gửi', 'Mistletoe'], ['Dây tơ hồng', 'Dodder']],
+
+  // Trees
+  [['Cây dừa', 'Coconut palm'], ['Cây cau', 'Areca palm']],
+  [['Cây thốt nốt', 'Sugar palm'], ['Cây cọ', 'Fan palm']],
+  [['Cây bàng', 'Tropical almond tree'], ['Cây phong', 'Maple tree']],
+  [['Cây đa', 'Banyan tree'], ['Cây bao báp', 'Baobab']],
+  [['Cây thông', 'Pine tree'], ['Cây bạch đàn', 'Eucalyptus']],
+  [['Cây sồi', 'Oak tree'], ['Cây liễu', 'Willow']],
+  [['Cây tre', 'Bamboo'], ['Cây phát tài', 'Lucky bamboo']],
+
+  // Fruit trees and crops
+  [['Cây xoài', 'Mango tree'], ['Cây mít', 'Jackfruit tree']],
+  [['Cây vải', 'Lychee tree'], ['Cây nhãn', 'Longan tree']],
+  [['Cây ổi', 'Guava tree'], ['Cây chuối', 'Banana tree']],
+  [['Cây lúa', 'Rice plant'], ['Cây ngô', 'Corn plant']],
+  [['Cây mía', 'Sugarcane'], ['Cây sắn', 'Cassava']],
+  [['Cây cà phê', 'Coffee plant'], ['Cây chè', 'Tea plant']],
+  [['Cây cao su', 'Rubber tree'], ['Cây điều', 'Cashew tree']],
+
+  // Water and wild plants
+  [['Rong biển', 'Seaweed'], ['Tảo', 'Algae']],
+  [['Lục bình', 'Water hyacinth'], ['Bèo', 'Duckweed']],
+  [['Cây đước', 'Mangrove tree'], ['Lau sậy', 'Reeds']],
+  [['Cỏ', 'Grass'], ['Cây xấu hổ', 'Mimosa']],
+  [['Rêu', 'Moss'], ['Dương xỉ', 'Fern']],
+  [['Cây bắt ruồi', 'Venus flytrap'], ['Cây nắp ấm', 'Pitcher plant']],
+
+  // Houseplants and herbs
+  [['Xương rồng', 'Cactus'], ['Sen đá', 'Succulent']],
+  [['Cây nha đam', 'Aloe vera'], ['Cây lưỡi hổ', 'Snake plant']],
+  [['Cây kim tiền', 'ZZ plant'], ['Cây kim ngân', 'Money tree']],
+  [['Cây trầu bà', 'Pothos'], ['Cây lan ý', 'Peace lily']],
+  [['Tía tô', 'Perilla'], ['Bạc hà', 'Mint']],
+  [['Nhân sâm', 'Ginseng'], ['Ngải cứu', 'Mugwort']],
+
+  // Parts of a plant
+  [['Hạt giống', 'Seed'], ['Mầm cây', 'Sprout']],
+  [['Thân cây', 'Tree trunk'], ['Cành cây', 'Branch']],
+  [['Gốc cây', 'Tree stump'], ['Rễ cây', 'Root']],
+  [['Phấn hoa', 'Pollen'], ['Cánh hoa', 'Petal']],
+  [['Khúc gỗ', 'Log'], ['Quả thông', 'Pine cone']],
 ])

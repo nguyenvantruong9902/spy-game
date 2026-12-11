@@ -2,23 +2,25 @@ import { definePack } from '../define'
 
 // Everyday routine, morning to night. Each inner list is a group close in meaning:
 // agents get one of them, the spy gets another from the same group.
-// Every word in a group must be a good spy pair with every other word in it: the same kind
-// of thing with one clear difference (Đi làm / Đi học), never just the same topic
-// (Đi làm / Đổ xăng) and never the same thing twice (Kẹt xe / Tắc đường).
+// Every group is a pair: the same kind of thing with one clear difference (Đi làm / Đi học),
+// never just the same topic (Đi làm / Đổ xăng) and never the same thing twice (Kẹt xe / Tắc đường).
 export default definePack('daily-1', [
   // Morning
   [['Thức dậy', 'Waking up'], ['Ngủ nướng', 'Sleeping in']],
   [['Tắt báo thức', 'Snoozing the alarm'], ['Đặt báo thức', 'Setting an alarm']],
   [['Ngáp', 'Yawning'], ['Ngủ gật', 'Dozing off']],
-  [['Đánh răng', 'Brushing teeth'], ['Súc miệng', 'Rinsing your mouth'], ['Dùng chỉ nha khoa', 'Flossing']],
+  [['Đánh răng', 'Brushing teeth'], ['Súc miệng', 'Rinsing your mouth']],
+  [['Dùng chỉ nha khoa', 'Flossing'], ['Xỉa răng', 'Picking your teeth']],
   [['Rửa mặt', 'Washing your face'], ['Dưỡng da', 'Doing your skincare']],
   [['Tắm', 'Taking a shower'], ['Tắm bồn', 'Taking a bath']],
-  [['Gội đầu', 'Washing your hair'], ['Sấy tóc', 'Blow-drying hair'], ['Chải tóc', 'Combing hair']],
+  [['Gội đầu', 'Washing your hair'], ['Sấy tóc', 'Blow-drying hair']],
+  [['Chải tóc', 'Combing hair'], ['Buộc tóc', 'Tying up your hair']],
   [['Thắt cà vạt', 'Tying a tie'], ['Buộc dây giày', 'Tying shoelaces']],
-  [['Tập thể dục buổi sáng', 'Morning exercise'], ['Tập gym', 'Working out'], ['Tập yoga', 'Doing yoga']],
+  [['Tập thể dục buổi sáng', 'Morning exercise'], ['Tập gym', 'Working out']],
 
   // Eating
-  [['Ăn sáng', 'Having breakfast'], ['Ăn trưa', 'Having lunch'], ['Ăn tối', 'Having dinner']],
+  [['Ăn sáng', 'Having breakfast'], ['Ăn trưa', 'Having lunch']],
+  [['Ăn tối', 'Having dinner'], ['Ăn khuya', 'Late-night snack']],
   [['Uống cà phê sáng', 'Morning coffee'], ['Uống trà', 'Drinking tea']],
   [['Đặt đồ ăn', 'Ordering food delivery'], ['Mua đồ ăn sáng', 'Buying breakfast']],
   [['Ăn cơm văn phòng', 'Office lunch'], ['Mang cơm đi làm', 'Bringing lunch from home']],
@@ -52,7 +54,7 @@ export default definePack('daily-1', [
   [['Đi chợ', 'Going to the market'], ['Đi siêu thị', 'Grocery shopping']],
   [['Trả giá', 'Bargaining'], ['Xin tặng kèm', 'Asking for a freebie']],
   [['Mua sắm online', 'Online shopping'], ['Đi mua sắm', 'Going shopping']],
-  [['Rút tiền', 'Withdrawing cash'], ['Chuyển khoản', 'Bank transfer'], ['Quét mã QR', 'Scanning a QR code']],
+  [['Rút tiền', 'Withdrawing cash'], ['Chuyển khoản', 'Bank transfer']],
 
   // Housework
   [['Nấu cơm', 'Cooking rice'], ['Nấu cháo', 'Making rice porridge']],
@@ -60,10 +62,11 @@ export default definePack('daily-1', [
   [['Rửa bát', 'Washing dishes'], ['Dọn mâm', 'Clearing the table']],
   [['Lau bàn', 'Wiping the table'], ['Lau cửa kính', 'Cleaning windows']],
   [['Đổ rác', 'Taking out the trash'], ['Phân loại rác', 'Sorting trash']],
-  [['Quét nhà', 'Sweeping the floor'], ['Lau nhà', 'Mopping the floor'], ['Hút bụi', 'Vacuuming']],
-  [['Giặt quần áo', 'Doing laundry'], ['Phơi quần áo', 'Hanging clothes to dry'], ['Gấp quần áo', 'Folding clothes'], ['Là quần áo', 'Ironing clothes']],
+  [['Quét nhà', 'Sweeping the floor'], ['Lau nhà', 'Mopping the floor']],
+  [['Hút bụi', 'Vacuuming'], ['Quét mạng nhện', 'Dusting cobwebs']],
+  [['Giặt quần áo', 'Doing laundry'], ['Phơi quần áo', 'Hanging clothes to dry']],
+  [['Gấp quần áo', 'Folding clothes'], ['Là quần áo', 'Ironing clothes']],
   [['Dọn giường', 'Making the bed'], ['Thay ga giường', 'Changing the sheets']],
-  [['Cho chó ăn', 'Feeding the dog'], ['Tắm cho mèo', 'Bathing the cat']],
 
   // Night
   [['Đi ngủ', 'Going to bed'], ['Mất ngủ', 'Insomnia']],

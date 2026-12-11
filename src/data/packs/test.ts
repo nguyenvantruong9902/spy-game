@@ -6,7 +6,7 @@ import { definePack } from './define'
  * rounds and starting over can be checked too. Not part of PACKS, so normal games never use it.
  */
 export const TEST_PACK = definePack('test', [
-  [['Mèo', 'Cat'], ['Chó', 'Dog'], ['Thỏ', 'Rabbit']],
-  [['Phở', 'Pho'], ['Bún bò', 'Beef noodles'], ['Hủ tiếu', 'Hu tieu']],
+  [['Mèo', 'Cat'], ['Chó', 'Dog']],
+  [['Phở', 'Pho'], ['Bún bò', 'Beef noodles']],
   [['Biển', 'Beach'], ['Núi', 'Mountain']],
 ])

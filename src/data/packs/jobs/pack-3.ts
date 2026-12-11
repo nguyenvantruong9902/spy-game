@@ -1,36 +1,81 @@
 import { definePack } from '../define'
 
-// Each inner list is a group of jobs close in meaning:
+// Even more jobs. Each inner list is a group close in meaning:
 // agents get one of them, the spy gets another from the same group.
+// Every group is a pair: the same kind of thing with one clear difference (Bác sĩ / Y tá),
+// never just the same topic (Bác sĩ / Ống nghe) and never the same thing twice (two names for one job).
 export default definePack('jobs-3', [
-  [['Bác sĩ tâm thần', 'Psychiatrist'], ['Bác sĩ da liễu', 'Dermatologist'], ['Bác sĩ mắt', 'Ophthalmologist'], ['Bác sĩ gây mê', 'Anesthesiologist']],
-  [['Kỹ thuật viên xét nghiệm', 'Lab technician'], ['Kỹ thuật viên X-quang', 'Radiographer'], ['Điều dưỡng trưởng', 'Head nurse']],
-  [['Thợ làm móng', 'Manicurist'], ['Nhân viên massage', 'Massage therapist'], ['Thợ cắt tóc nam', 'Barber'], ['Thợ nối mi', 'Eyelash technician']],
-  [['Huấn luyện viên cá nhân', 'Personal trainer'], ['Giáo viên yoga', 'Yoga teacher'], ['Giáo viên dạy nhảy', 'Dance teacher']],
-  [['Người bán bánh mì', 'Banh mi seller'], ['Người bán kem', 'Ice cream seller'], ['Người bán trà đá', 'Iced tea seller'], ['Người bán xôi', 'Sticky rice seller']],
-  [['Quản lý nhà hàng', 'Restaurant manager'], ['Phụ bếp', 'Kitchen assistant'], ['Người rửa bát', 'Dishwasher'], ['Nhân viên đón khách', 'Host']],
-  [['Lái xe cẩu', 'Crane operator'], ['Lái máy xúc', 'Excavator operator'], ['Tài xế xe container', 'Container truck driver']],
-  [['Nhân viên kho', 'Warehouse worker'], ['Nhân viên giao nhận', 'Logistics coordinator']],
-  [['Công nhân may', 'Garment worker'], ['Công nhân nhà máy', 'Factory worker'], ['Thợ lắp ráp điện tử', 'Electronics assembler']],
-  [['Công nhân vệ sinh môi trường', 'Street sweeper'], ['Người thu gom ve chai', 'Scrap collector'], ['Thợ lau kính nhà cao tầng', 'Window cleaner']],
-  [['Thầy bói', 'Fortune teller'], ['Thầy phong thủy', 'Feng shui master'], ['Thầy cúng', 'Shaman']],
-  [['Nhà địa chất', 'Geologist'], ['Nhà khí tượng học', 'Meteorologist'], ['Nhà thám hiểm', 'Explorer'], ['Nhà hải dương học', 'Oceanographer']],
-  [['Kỹ sư AI', 'AI engineer'], ['Quản trị mạng', 'Network administrator'], ['Nhà phát triển game', 'Game developer'], ['Kỹ sư robot', 'Robotics engineer']],
-  [['Nhà thiết kế nội thất', 'Interior designer'], ['Nhà thiết kế UX', 'UX designer'], ['Kiến trúc sư cảnh quan', 'Landscape architect']],
-  [['Thợ chụp ảnh cưới', 'Wedding photographer'], ['Người dựng phim', 'Video editor'], ['Nhà sản xuất phim', 'Film producer']],
-  [['Nhà phê bình phim', 'Film critic'], ['Blogger du lịch', 'Travel blogger'], ['Người viết quảng cáo', 'Copywriter']],
-  [['Diễn viên hài', 'Comedian'], ['Nghệ sĩ xiếc', 'Circus performer'], ['Diễn viên kịch', 'Stage actor'], ['Nghệ nhân múa rối', 'Puppeteer']],
-  [['Ca sĩ opera', 'Opera singer'], ['Tay trống', 'Drummer'], ['Nghệ sĩ guitar', 'Guitarist'], ['Nghệ sĩ piano', 'Pianist']],
-  [['Vận động viên bóng chuyền', 'Volleyball player'], ['Vận động viên quần vợt', 'Tennis player'], ['Vận động viên đua xe đạp', 'Cyclist'], ['Vận động viên cử tạ', 'Weightlifter']],
-  [['Kỳ thủ cờ vua', 'Chess player'], ['Bình luận viên thể thao', 'Sports commentator'], ['Người nhặt bóng', 'Ball boy']],
-  [['Cảnh sát cơ động', 'Riot police'], ['Lính biên phòng', 'Border guard'], ['Cảnh sát chìm', 'Undercover cop']],
+  // Health
+  [['Bác sĩ da liễu', 'Dermatologist'], ['Bác sĩ tâm thần', 'Psychiatrist']],
+  [['Bác sĩ mắt', 'Ophthalmologist'], ['Thợ cắt kính', 'Optician']],
+  [['Bác sĩ gây mê', 'Anesthesiologist'], ['Điều dưỡng trưởng', 'Head nurse']],
+  [['Kỹ thuật viên xét nghiệm', 'Lab technician'], ['Kỹ thuật viên X-quang', 'Radiographer']],
+
+  // Beauty and fitness
+  [['Thợ làm móng', 'Manicurist'], ['Thợ nối mi', 'Eyelash technician']],
+  [['Nhân viên massage', 'Massage therapist'], ['Thợ cắt tóc nam', 'Barber']],
+  [['Huấn luyện viên cá nhân', 'Personal trainer'], ['Vận động viên cử tạ', 'Weightlifter']],
+  [['Giáo viên yoga', 'Yoga teacher'], ['Giáo viên dạy nhảy', 'Dance teacher']],
+
+  // Street sellers and shops
+  [['Người bán bánh mì', 'Banh mi seller'], ['Người bán xôi', 'Sticky rice seller']],
+  [['Người bán kem', 'Ice cream seller'], ['Người bán trà đá', 'Iced tea seller']],
+  [['Người bán vé số', 'Lottery seller'], ['Người bán báo', 'Newspaper seller']],
+  [['Nhân viên siêu thị', 'Supermarket clerk'], ['Chủ tiệm tạp hóa', 'Grocer']],
+
+  // Restaurant
+  [['Quản lý nhà hàng', 'Restaurant manager'], ['Nhân viên đón khách', 'Host']],
+  [['Phụ bếp', 'Kitchen assistant'], ['Người rửa bát', 'Dishwasher']],
+
+  // Factory, port and warehouse
+  [['Lái xe cẩu', 'Crane operator'], ['Lái máy xúc', 'Excavator operator']],
+  [['Tài xế xe container', 'Container truck driver'], ['Nhân viên giao nhận', 'Logistics coordinator']],
+  [['Công nhân bến cảng', 'Dock worker'], ['Thợ đóng tàu', 'Shipbuilder']],
+  [['Nhân viên kho', 'Warehouse worker'], ['Công nhân nhà máy', 'Factory worker']],
+  [['Công nhân may', 'Garment worker'], ['Thợ lắp ráp điện tử', 'Electronics assembler']],
+  [['Công nhân vệ sinh môi trường', 'Street sweeper'], ['Người thu gom ve chai', 'Scrap collector']],
+
+  // Tech and design
+  [['Quản trị mạng', 'Network administrator'], ['Nhân viên lắp đặt internet', 'Internet installer']],
+  [['Kỹ sư AI', 'AI engineer'], ['Kỹ sư robot', 'Robotics engineer']],
+  [['Nhà phát triển game', 'Game developer'], ['Nhà thiết kế UX', 'UX designer']],
+  [['Nhà thiết kế nội thất', 'Interior designer'], ['Kiến trúc sư cảnh quan', 'Landscape architect']],
+  [['Thầy bói', 'Fortune teller'], ['Thầy phong thủy', 'Feng shui master']],
+
+  // Science
+  [['Nhà khí tượng học', 'Meteorologist'], ['Nhà hải dương học', 'Oceanographer']],
+  [['Nhà địa chất', 'Geologist'], ['Nhà thám hiểm', 'Explorer']],
+
+  // Media and shows
+  [['Thợ chụp ảnh cưới', 'Wedding photographer'], ['Người tổ chức đám cưới', 'Wedding planner']],
+  [['Người dựng phim', 'Video editor'], ['Nhà sản xuất phim', 'Film producer']],
+  [['Nhà phê bình phim', 'Film critic'], ['Bình luận viên thể thao', 'Sports commentator']],
+  [['Blogger du lịch', 'Travel blogger'], ['Người viết quảng cáo', 'Copywriter']],
+  [['Diễn viên hài', 'Comedian'], ['Diễn viên kịch', 'Stage actor']],
+  [['Nghệ sĩ xiếc', 'Circus performer'], ['Nghệ nhân múa rối', 'Puppeteer']],
+  [['Ca sĩ opera', 'Opera singer'], ['Nghệ sĩ piano', 'Pianist']],
+  [['Tay trống', 'Drummer'], ['Nghệ sĩ guitar', 'Guitarist']],
+
+  // Sports
+  [['Vận động viên bóng chuyền', 'Volleyball player'], ['Vận động viên quần vợt', 'Tennis player']],
+  [['Vận động viên đua xe đạp', 'Cyclist'], ['Nài ngựa', 'Jockey']],
+  [['Người nhặt bóng', 'Ball boy'], ['Caddie', 'Golf caddie']],
+
+  // Uniforms
+  [['Cảnh sát cơ động', 'Riot police'], ['Cảnh sát chìm', 'Undercover cop']],
+  [['Lính biên phòng', 'Border guard'], ['Người gác hải đăng', 'Lighthouse keeper']],
   [['Phi công trực thăng', 'Helicopter pilot'], ['Phi công chiến đấu', 'Fighter pilot']],
-  [['Người gác hải đăng', 'Lighthouse keeper'], ['Thợ đóng tàu', 'Shipbuilder'], ['Công nhân bến cảng', 'Dock worker']],
-  [['Bộ trưởng', 'Minister'], ['Đại biểu quốc hội', 'Member of parliament'], ['Công chức', 'Civil servant']],
-  [['Hoàng tử', 'Prince'], ['Công chúa', 'Princess'], ['Hoàng đế', 'Emperor']],
-  [['Phù thủy', 'Witch'], ['Pháp sư', 'Wizard'], ['Ninja', 'Ninja'], ['Samurai', 'Samurai']],
-  [['Lính La Mã', 'Roman soldier'], ['Cao bồi', 'Cowboy'], ['Thợ săn tiền thưởng', 'Bounty hunter']],
-  [['Nhân viên siêu thị', 'Supermarket clerk'], ['Chủ tiệm tạp hóa', 'Grocer'], ['Người bán vé số', 'Lottery seller'], ['Người bán báo', 'Newspaper seller']],
-  [['Người trồng lúa', 'Rice farmer'], ['Người trồng hoa', 'Flower grower'], ['Người chăn cừu', 'Shepherd'], ['Người chăn vịt', 'Duck herder']],
-  [['Giáo viên giáo dục đặc biệt', 'Special education teacher'], ['Người trông trẻ', 'Babysitter'], ['Giám thị', 'School supervisor']],
+  [['Bộ trưởng', 'Minister'], ['Đại biểu quốc hội', 'Member of parliament']],
+
+  // Stories and history
+  [['Hoàng tử', 'Prince'], ['Công chúa', 'Princess']],
+  [['Phù thủy', 'Witch'], ['Pháp sư', 'Wizard']],
+  [['Ninja', 'Ninja'], ['Samurai', 'Samurai']],
+  [['Lính La Mã', 'Roman soldier'], ['Võ sĩ giác đấu', 'Gladiator']],
+  [['Cao bồi', 'Cowboy'], ['Thợ săn tiền thưởng', 'Bounty hunter']],
+
+  // Farm and children
+  [['Người trồng lúa', 'Rice farmer'], ['Người trồng hoa', 'Flower grower']],
+  [['Người chăn cừu', 'Shepherd'], ['Người chăn vịt', 'Duck herder']],
+  [['Giáo viên giáo dục đặc biệt', 'Special education teacher'], ['Người trông trẻ', 'Babysitter']],
 ])

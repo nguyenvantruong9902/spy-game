@@ -4,10 +4,10 @@ import type { WordPack } from '../../game/types'
 export type Pair = readonly [vi: string, en: string]
 
 /**
- * Words close in meaning. The agents get one word of a group and the spy gets
- * another word from the same group, so every group needs at least 2 words.
+ * Two words close in meaning: the same kind of thing with one clear difference
+ * (Đi làm / Đi học). The agents get one and the spy gets the other.
  */
-export type Group = readonly Pair[]
+export type Group = readonly [Pair, Pair]
 
 /** Stable id from the English name, e.g. "Hot pot" → "hot-pot". */
 export function slug(text: string): string {
