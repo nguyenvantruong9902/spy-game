@@ -595,7 +595,7 @@ describe('spy rotation', () => {
       const spies = pickSpies(players, spyCount, rng, history)
       expect(new Set(spies).size).toBe(spyCount)
       if (spies.some((id) => history.last.includes(id))) repeats++
-      history = recordSpies(history, spies)
+      history = recordSpies(history, spies, players.map((p) => p.id))
     }
     return { repeats, counts: players.map((p) => history.counts[p.id] ?? 0) }
   }
@@ -614,6 +614,14 @@ describe('spy rotation', () => {
   it('counts a newcomer as the least-picked player, not favoured above everyone', () => {
     const w = spyWeights(makePlayers(3), { last: [], counts: { p1: 2, p2: 3 } })
     expect(w).toEqual([1, 0.5, 1])
+  })
+
+  it('favours players who played but were never spy over last round’s spies', () => {
+    const players = makePlayers(6)
+    const history = recordSpies(undefined, ['p1', 'p2'], players.map((p) => p.id))
+    expect(history.counts).toEqual({ p1: 1, p2: 1, p3: 0, p4: 0, p5: 0, p6: 0 })
+    // Last round's spies: ¼ for being spy last round, ½ for one more turn than the fewest.
+    expect(spyWeights(players, history)).toEqual([0.125, 0.125, 1, 1, 1, 1])
   })
 
   it('treats everyone the same with no history', () => {

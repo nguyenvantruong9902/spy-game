@@ -138,7 +138,7 @@ function deal(game: OnlineGame, ctx: Context): Outcome {
   return {
     ok: true,
     used,
-    game: { ...game, phase: 'reveal', round, spyHistory: recordSpies(game.spyHistory, round.spyIds), seen: [], spoken: [], votes: {}, tie: null, reveal: null, ballots: [] },
+    game: { ...game, phase: 'reveal', round, spyHistory: recordSpies(game.spyHistory, round.spyIds, game.players.map((p) => p.id)), seen: [], spoken: [], votes: {}, tie: null, reveal: null, ballots: [] },
   }
 }
 

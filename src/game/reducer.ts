@@ -78,7 +78,7 @@ export function reducer(state: GameState, action: Action): GameState {
         ...state,
         phase: 'reveal',
         round: next,
-        spyHistory: recordSpies(state.spyHistory, next.spyIds),
+        spyHistory: recordSpies(state.spyHistory, next.spyIds, state.players.map((p) => p.id)),
         usedWords: [...used, wordKey(next.packId, next.word), wordKey(next.packId, next.spyWord)],
       }
     }

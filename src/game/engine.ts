@@ -166,9 +166,17 @@ export function pickSpies(
   return spies
 }
 
-/** The spy history after a round with these spies. */
-export function recordSpies(history: SpyHistory | undefined, spyIds: readonly string[]): SpyHistory {
+/**
+ * The spy history after a round with these spies. Everyone who played gets a count (0 if never
+ * spy), so only players who join later count as newcomers in spyWeights.
+ */
+export function recordSpies(
+  history: SpyHistory | undefined,
+  spyIds: readonly string[],
+  playerIds: readonly string[] = [],
+): SpyHistory {
   const counts = { ...history?.counts }
+  for (const id of playerIds) counts[id] ??= 0
   for (const id of spyIds) counts[id] = (counts[id] ?? 0) + 1
   return { last: [...spyIds], counts }
 }

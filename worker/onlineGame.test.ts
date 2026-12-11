@@ -461,7 +461,8 @@ describe('spy rotation', () => {
   it('keeps the room’s spy history across rounds and the lobby', () => {
     let g = send(lobby(4), 'player-1', { type: 'start' }).game
     const first = g.round!.spyIds
-    expect(g.spyHistory).toEqual({ last: first, counts: { [first[0]]: 1 } })
+    // Everyone who played is recorded: 1 for the spy, 0 for the others.
+    expect(g.spyHistory).toEqual({ last: first, counts: { ...Object.fromEntries(ids(4).map((id) => [id, 0])), [first[0]]: 1 } })
     g = send(g, 'player-1', { type: 'toLobby' }).game
     expect(g.spyHistory!.last).toEqual(first)
     g = send(g, 'player-1', { type: 'start' }).game
